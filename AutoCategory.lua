@@ -5,14 +5,14 @@ local SF = LibSFUtils
 local AutoCat = AutoCategory
 
 local CVT = AutoCategory.CVT
-local ac_rules = AutoCategory.RulesW
+local CategoryTree = AutoCategory.CategoryTree
 
 -- restore a version of d() that is not captured by libDebugLogger
 local sysd = function(msg)
     CHAT_ROUTER:AddSystemMessage(msg)
 end
 
-
+AutoCat_Internal = {}
 ----------------------
 -- Lists and variables
 
@@ -40,58 +40,59 @@ AutoCat.BagRuleEntry = {}
 local saved = AutoCat.saved
 local cache = AutoCat.cache
 
-local AC_EMPTY_TAG_NAME = L(SI_AC_DEFAULT_NAME_EMPTY_TAG)
+local AC_EMPTY_TAG_NAME = L(SI_AC_DEFAULT_NAME_EMPTY_TAG) or "<Empty>"
 
 -- convenience function for a call to AutoCat_Logger():Debug(SF.str(...))
 -- only done for Debug() because there is no special handling for the other message levels
 -- always returns nil
 local logDebug = AutoCategory.logDebug
+local logWouldDebug = AutoCategory.logWouldDebug
 
 
 -- ------------------------ RulesW defined in Globals  -------------------------------
 
--- Add a tag if it is not already in the list(s)
+-- Add a tag if it is not already present.
 function AutoCat.RulesW.AddTag(name)
-	local RulesW = AutoCat.RulesW
-	if not name then return end
+    local RulesW = AutoCat.RulesW
+    if not name or name == "" then name = AC_EMPTY_TAG_NAME end
 
-    local tagGroup = RulesW.tagGroups
-    if not tagGroup then
-        RulesW.tagGroups = {}
-        tagGroup = RulesW.tagGroups
+    RulesW.tags = RulesW.tags or {}
+    RulesW.tagGroups = RulesW.tagGroups or {}
+
+    if not RulesW.tagGroups[name] then
+        RulesW.tags[#RulesW.tags + 1] = name
+        RulesW.tagGroups[name] = CVT:New(nil, nil, CVT.USE_TOOLTIPS)
     end
-	if not tagGroup[name] then
-		RulesW.tags[#RulesW.tags+1] = name
-		tagGroup[name] = CVT:New(nil,nil,CVT.USE_TOOLTIPS) -- uses choicesTooltips
-	end
 end
 
 -- Compile all of the rules that we know (if necessary)
 -- Mark those that failed to compile as damaged
---
 function AutoCat.RulesW:CompileAll()
-	-- reset AutoCat.compiledRules to empty, creating only if necessary
+	-- Reset the compiled-rule lookup, creating it if necessary.
 	self.compiled = SF.safeClearTable(self.compiled)
 
     if not self.ruleList or #self.ruleList == 0 then
 		-- there are no rules to compile
-		return
+		return 0, 0
     end
 	-- compile and store each of the rules in the ruleset
     local compiled  = 0
+	local damaged = 0
     local safeCall = SF.safeCall    -- alias
     for _, rule in ipairs(self.ruleList) do
-        -- Guard against a nil entry (shouldn’t happen with ipairs, but be safe)
         local ok, err = safeCall(rule.compile, rule)
         if ok then
             compiled = compiled + 1
+			rule:clearError()
+
         else
             -- Mark the rule as damaged so UI can highlight it
-            rule.damaged = true
-            rule.err     = err
+			damaged = damaged + 1
+			rule:setError(true, err)
             logDebug("[AutoCategory] Rule compile error for '%s': %s", rule.name, err)
         end
     end
+	return compiled, damaged
 end
 
 
@@ -108,34 +109,34 @@ end
 -- override AddRule from RuleList to add in lookup table updates
 function AutoCat.RulesW:AddRule(newRule, overwriteFlag)
 	if not newRule or not newRule.name then return end	-- bad rule
-    if not newRule.compile then 
-        setmetatable(newRule,{__index = AutoCategory.RuleApiMixin})
-    end
+
+    local ruleNames = self.ruleNames
+    local name = newRule.name
+
+	-- Ignore an existing rule unless overwrite was requested.
+	local ndx = ruleNames[name]
+	if ndx and not overwriteFlag then
+		return
+	end
+	AutoCat.attachRuleMixin(newRule)
 
 	if not newRule.tag or newRule.tag == "" then
         newRule.tag = AC_EMPTY_TAG_NAME
     end
+
     if not self.tagGroups[newRule.tag] then
 	    self.AddTag(newRule.tag)
     end
 
     local ruleList = self.ruleList
-    local ruleNames = self.ruleNames
-    local name = newRule.name
-
-	local ndx = ruleNames[name]
 	if ndx then
-		-- rule by name already in list
-		if not overwriteFlag then
-            return      -- nothing to do
-		end
         -- Overwrite path – keep a reference to the old rule for tag cleanup
         local oldRule = ruleList[ndx]
 
         -- If the tag changed, purge the old name from the old tag’s CVT
         if oldRule.tag ~= newRule.tag then
             local oldCvt = self.tagGroups[oldRule.tag]
-            if oldCvt then oldCvt:remove(oldRule.name) end
+            if oldCvt then oldCvt:removeItemChoice(oldRule.name) end
         end
 
         ruleList[ndx] = newRule
@@ -149,12 +150,13 @@ function AutoCat.RulesW:AddRule(newRule, overwriteFlag)
 		ruleNames[name] = #ruleList
         logDebug("[AutoCategory] Rule '%s' added.", name)
 	end
-    local tagCvt = self.tagGroups[newRule.tag]
-    if tagCvt then
-        tagCvt:remove(name)   -- no‑op if not present
-        tagCvt:append(name, nil, newRule:getDesc())
-    end
 
+  local tagCvt = self.tagGroups[newRule.tag]
+  if tagCvt then 
+    tagCvt:removeItemChoice(name)   -- no‑op if not present
+    tagCvt:append(name, nil, newRule:getDesc())
+  end
+    
 	newRule:compile()
 end
 -- ---------------------end RulesW  -------------------------------
@@ -164,49 +166,98 @@ end
 -- for sorting rules by name
 -- returns true if the a should come before b
 local function RuleSortingFunction(a, b)
-    --alphabetical sort, cannot have same name rules
+    --alphabetical sort, will not have same name rules
     if not (a and b and a.name and b.name) then
         return false
     end
     return a.name < b.name
 end
 
+-- Use the inventory's path and priority at every level, not just at the root.
+-- Sort only a display snapshot; bag.rules is for execution.
+function AutoCat.SortBagRulesByDisplay(rules, bagId)
+    if not rules then return end
+    local resolve = AutoCat.MakeBagRuleDisplayResolver(bagId, rules)
+    local keys = {}
+    for ndx = 1, #rules do
+        local bagrule = rules[ndx]
+        if bagrule and type(bagrule.name) == "string" and bagrule.name ~= "" then
+            local _, key = resolve(bagrule)
+            keys[bagrule] = key
+        end
+    end
+    local function byKey(a, b)
+        local ka = (a and keys[a]) or ""
+        local kb = (b and keys[b]) or ""
+        if ka ~= kb then return ka < kb end
+        return (a and a.name or "") < (b and b.name or "")
+    end
+    table.sort(rules, byKey)
+end
+
 -- for sorting bagged rules by showpriority and name
 -- returns true if the a should come before b
+-- priorities are always either numeric or nil
 local function BagRuleShowSortingFunction(a, b)
-    local result
-	if a.showpriority == nil then
-		a.showpriority = a.runpriority
-	end
-	if not (a and b and a.name and b.name and a.showpriority and b.showpriority) then return false end
-    if a.showpriority ~= b.showpriority then
-        result = a.showpriority > b.showpriority
+    if not a or not b then return false end
+    if not a.name or not b.name then return false end
 
-    else
-		if type(a.name) == "table" or type(b.name) == "table" then return false end
-		result = a.name < b.name
+    local aPriority = a.showpriority
+	if aPriority == nil then
+		aPriority = a.runpriority
+	end
+
+	local bPriority = b.showpriority
+	if bPriority == nil then
+		bPriority = b.runpriority
+	end
+
+    if not aPriority then
+        if bPriority then
+            return false
+        end
+
+	-- both have no priority; sort by name
+    elseif not bPriority then
+        return true
+
+    elseif aPriority ~= bPriority then
+        return aPriority > bPriority
     end
-    return result
+
+    return a.name < b.name
 end
+AutoCat_Internal.BagRuleShowSortingFunction = BagRuleShowSortingFunction
 
 -- for sorting bagged rules by runpriority and name
 -- returns true if the a should come before b
 local function BagRuleRunSortingFunction(a, b)
-    local result
-	if not (a and b and a.name and b.name and a.runpriority and b.runpriority) then return false end
-    if a.runpriority ~= b.runpriority then
-        result = a.runpriority > b.runpriority
-
-    else
-		if type(a.name) == "table" or type(b.name) == "table" then return false end
-		result = a.name < b.name
+    if not (a and b and a.name and b.name) then
+        return false
     end
-    return result
+
+    local aPriority = a.runpriority
+    local bPriority = b.runpriority
+
+    if not aPriority then
+        if bPriority then
+            return false
+        end
+
+	-- both have no priority; sort by name
+    elseif not bPriority then
+        return true
+		
+    elseif aPriority ~= bPriority then
+        return aPriority > bPriority
+    end
+    return a.name < b.name
 end
+AutoCat_Internal.BagRuleRunSortingFunction = BagRuleRunSortingFunction
 
 -- swap between account-wide and char-wide settings
 function AutoCat.UpdateCurrentSavedVars()
-	--local RulesW = AutoCategory.RulesW
+	local RulesW = AutoCategory.RulesW
     local acctSaved = AutoCat.acctSaved
     local charSaved = AutoCat.charSaved
 
@@ -214,7 +265,6 @@ function AutoCat.UpdateCurrentSavedVars()
     saved.general = acctSaved.general
     saved.appearance = acctSaved.appearance
 
-	--AutoCategory.saved.displayOrder = acctSaved.displayOrder
 	acctSaved.displayOrder = nil
 	acctSaved.displayName = nil
 
@@ -226,12 +276,22 @@ function AutoCat.UpdateCurrentSavedVars()
 	-- rule definitions are always account-wide
 	-- AutoCategory.acctRules only has user-defined rules
 	-- RulesW.ruleList will have acctRules plus the predefined rules
-	table.sort(ac_rules.ruleList, RuleSortingFunction)
+	table.sort(RulesW.ruleList, RuleSortingFunction)
 
-    ac_rules:CompileAll()
+    local compiled, damaged = RulesW:CompileAll()
+	logDebug("[AutoCategory] Compiled rules: ", compiled, " damaged rules: ", damaged)
 
 	-- bags/collapses might or might not be acct wide
     if not charSaved.accountWide then
+        -- when switching back from account-wide settings, make sure the
+        -- per-character tables exist (they are cleaned up while unused)
+        if charSaved.bags == nil or SF.isEmpty(charSaved.bags) then
+            charSaved.bags = SF.safeTable(charSaved.bags)
+            SF.defaultMissing(charSaved.bags, AutoCat.defaultAcctBagSettings.bags)
+        end
+        if charSaved.collapses == nil then
+            charSaved.collapses = SF.safeTable(charSaved.collapses)
+        end
         saved.bags = charSaved.bags
         saved.collapses = charSaved.collapses
     
@@ -239,43 +299,12 @@ function AutoCat.UpdateCurrentSavedVars()
         saved.bags = acctSaved.bags
         saved.collapses = acctSaved.collapses
     end
-	
     AutoCat.cacheInitialize()
 end
 
--- -----------------------------------------------------------
--- Manage collapses
--- -----------------------------------------------------------
-function AutoCat.LoadCollapse()
-    if not AutoCat.acctSaved.general["SAVE_CATEGORY_COLLAPSE_STATUS"] then
-        --init
-        return AutoCat.ResetCollapse(AutoCat.saved)
-    end
-end
+-- create local alias for references in this function
+local setCategoryCollapsed = AutoCat.SetCategoryCollapsed
 
-function AutoCat.ResetCollapse(vars)
-    for j = 1, #cache.bags_cvt do
-		local bagcol = vars.collapses[j]
-		for k,_ in pairs(bagcol) do
-			bagcol[k] = nil
-		end
-	end
-end
-
--- Determine if the specified category of the particular bag is collapsed or not
-function AutoCat.IsCategoryCollapsed(bagTypeId, categoryName)
-	if bagTypeId == nil or categoryName == nil then return false end
-
-	local collapsetbl = SF.safeTable(AutoCat.saved.collapses[bagTypeId])
-    return collapsetbl[categoryName] or false
-end
-
-
-function AutoCat.SetCategoryCollapsed(bagTypeId, categoryName, collapsed)
-	if not bagTypeId or not categoryName then return end
-	if not saved.collapses[bagTypeId] then saved.collapses[bagTypeId] = {} end
-	saved.collapses[bagTypeId][categoryName] = collapsed
-end
 -- -----------------------------------------------------------
 
 -- will need to rebuild RulesW.ruleList after this
@@ -283,6 +312,7 @@ function AutoCat.ResetToDefaults()
 
 	AutoCat.ARW.clear()
 	ZO_DeepTableCopy(AutoCat.defaultAcctSettings.rules, AutoCat.acctRules.rules)
+	AutoCat.acctRules.predefLayouts = nil
 	AutoCat.ARW = AutoCat.RuleList:New(AutoCat.acctRules.rules)
 
     local acctSaved = AutoCat.acctSaved
@@ -314,23 +344,22 @@ function AutoCat.ResetToDefaults()
 	charSaved.accountWide = AutoCat.defaultSettings.accountWide
 end
 
--- create local alias for references in this function
-local setCategoryCollapsed = AutoCat.SetCategoryCollapsed
 
 -- rename a rule, updates the cache lookups and bagsets too
 function AutoCat.renameRule(oldName, newName)
-	if oldName == newName then return oldname end
+	if oldName == newName then return oldName end
+
+	local rulesW = AutoCat.RulesW
 
 	local rule = AutoCat.GetRuleByName(oldName)
 	if rule == nil then return end		-- no such rule to rename
 
-	local oldrndx = ac_rules.ruleNames[oldName]
-	ac_rules.ruleNames[oldName] = nil
-
 	newName = AutoCat.GetUsableRuleName(newName)
 
+	local oldrndx = rulesW.ruleNames[oldName]
+	rulesW.ruleNames[oldName] = nil
 	rule.name = newName
-	ac_rules.ruleNames[rule.name] = oldrndx
+	rulesW.ruleNames[rule.name] = oldrndx
 
 	AutoCat.renameBagRule(oldName, newName)
 	return newName
@@ -339,13 +368,14 @@ end
 -- When a rule changes names, referencees to in the bag rules also need to change
 function AutoCat.renameBagRule(oldName, newName)
 	if oldName == newName then return end
+	local bags = saved.bags
 
 	--Update bags so that every entry has the same name, should be changed to new name.
 	local function func(bagId)
-		local bag = saved.bags[bagId]
+		local bag = bags[bagId]
 		if not bag then 
 			bag = { rules = {}, }
-			saved.bags[bagId] = bag
+			bags[bagId] = bag
 		end
 		local rules = bag.rules
 		for j = 1, #rules do   -- for all bagrules in the bag
@@ -361,31 +391,59 @@ end
 
 -- initialize the RulesW.ruleNames, RulesW.tagGroups, and the RulesW.tags tables from RulesW.ruleList
 function AutoCat.cacheRuleInitialize()
+	local RulesW = AutoCat.RulesW
 	-- initialize the rules-based lookups
-    ac_rules.ruleNames = SF.safeClearTable(ac_rules.ruleNames)
-    ac_rules.tagGroups = SF.safeClearTable(ac_rules.tagGroups)
-    ac_rules.tags = SF.safeClearTable(ac_rules.tags)
+    RulesW.ruleNames = SF.safeClearTable(RulesW.ruleNames)
+    RulesW.tagGroups = SF.safeClearTable(RulesW.tagGroups)
+    RulesW.tags = SF.safeClearTable(RulesW.tags)
 
 	-- refill the rules-based lookups
-	local ruletbl = ac_rules.ruleList
+	local ruletbl = RulesW.ruleList
     for ndx = 1, #ruletbl do
-		-- add rule to ac_rules.ruleNames lookup
+		-- add rule to RulesW.ruleNames lookup
         local rule = ruletbl[ndx]
         local name = rule.name
-        ac_rules.ruleNames[name] = ndx
+        RulesW.ruleNames[name] = ndx
 
 		-- ensure tag value is valid
-        local tag = rule.tag
-        if tag == "" then
-            tag = AC_EMPTY_TAG_NAME
-        end
+		if not rule.tag or rule.tag == "" then
+			rule.tag = AC_EMPTY_TAG_NAME
+		end
+		local tag = rule.tag
 
         --update tag grouping lookups
-		ac_rules.AddTag(tag)
-        ac_rules.tagGroups[tag]:append(name, nil, rule:getDesc())
+		RulesW.AddTag(tag)
+        RulesW.tagGroups[tag]:append(name, nil, rule:getDesc())
     end
 end
 
+function AutoCat.InitScrollBag(bagId)
+	logDebug("[InitScrollBag]  bagId ", bagId)
+	if bagId == nil or bagId < AC_BAG_TYPE_MIN or bagId > AC_BAG_TYPE_MAX then 
+		return
+	end
+
+	local svdbag = AutoCat.saved.bags[bagId]		-- alias
+	if not svdbag or not svdbag.rules then return end
+	
+	local displayRules = {}
+	for i, bagrule in ipairs(svdbag.rules) do
+		displayRules[i] = bagrule
+	end
+	AutoCat.SortBagRulesByDisplay(displayRules, bagId)
+
+	-- Populate the display list in show order.
+	local win = AutoCat.dspWin
+	win:ClearList()
+	logDebug("[InitScrollBag] #displayRules ", #displayRules)
+
+	for entry, bagrule in ipairs(displayRules) do
+		logDebug("[InitScrollBag] sbag ", entry, " bagrule.name ", bagrule.name)
+		win:AddItem(bagrule)
+	end
+	win:UpdateScrollList()
+	return displayRules
+end
 
 -- populate the entriesByName and entriesByBag lists in the cache from the saved.bags table
 -- bagId needs to be between AC_BAG_TYPE_MIN and AC_BAG_TYPE_MAX (inclusive)
@@ -393,6 +451,7 @@ function AutoCat.cacheInitBag(bagId)
 	if bagId == nil or bagId < AC_BAG_TYPE_MIN or bagId > AC_BAG_TYPE_MAX then 
 		return
 	end
+  local saved = AutoCat.saved
 
 	-- initialize the bag-based lookups for this bag
     cache.entriesByName[bagId] = SF.safeClearTable(cache.entriesByName[bagId])
@@ -401,80 +460,60 @@ function AutoCat.cacheInitBag(bagId)
 	cache.entriesByShowBag[bagId] = CVT:New(nil, nil, CVT.USE_VALUES)
 	cache.entriesByShowBag[bagId].bagrules = {}
 
+	if saved.bags[bagId] == nil then
+		saved.bags[bagId] = {rules={}}
+
+	elseif not saved.bags[bagId].rules then
+		saved.bags[bagId].rules={}
+	end
+
 	-- aliases
 	local ename = cache.entriesByName[bagId]	-- { [name] BagRule{ name, runpriority, showpriority, isHidden } }
 	local ebag = cache.entriesByBag[bagId]		-- CVT
 	local sbag = cache.entriesByShowBag[bagId]		-- CVT
 
-	-- fill the bag-based lookups
-    -- load in the bagged rules (sorted by runpriority high-to-low) into the dropdown
-	if saved.bags[bagId] == nil then
-		saved.bags[bagId] = {rules={}}
-	elseif not saved.bags[bagId].rules then
-		saved.bags[bagId].rules={}
-	end
-
-	logDebug("[AutoCategory] Initializing sbag ", bagId, " with bagrules")
 	local svdbag = saved.bags[bagId]		-- alias
 
-	if svdbag ~= nil then
-		table.sort(svdbag.rules, BagRuleShowSortingFunction)
+	-- Normalize the bag rules (order is not important)
+	logDebug("[cacheInitBag] Normalize bag rules for ", bagId)
+	local savedrules = svdbag.rules
+	local countrules = #savedrules
+	for ndx = countrules, 1, -1 do
+		local bagrule = savedrules[ndx] -- BagRule {name, runpriority, showpriority, isHidden}
+		if not bagrule then break end
+		if not bagrule.formatValue then 
+			setmetatable(bagrule,{__index = AutoCategory.BagRuleApiMixin})
+		end
+		bagrule:convertPriority()
 	end
-	local win = AutoCat.dspWin
-	win:ClearList()
-	do
-		local sn
-        if svdbag then
-            for entry = 1, #svdbag.rules do
-                local bagrule = svdbag.rules[entry] -- BagRule {name, runpriority, showpriority, isHidden}
-                if not bagrule then break end
-                if not bagrule.formatValue then 
-                    setmetatable(bagrule,{__index = AutoCategory.BagRuleApiMixin})
-                end
 
-                logDebug("[AutoCategory] sbag ", entry, " bagrule.name ", bagrule.name)
+    -- load in the bagged rules (sorted by showpriority high-to-low) into the dropdown
+	logDebug("[cacheInitBag] Initializing sbag ", bagId, " with bagrules")
 
-                sn = bagrule:formatShow()
-                sbag.choices[#sbag.choices+1] = sn
-                sbag.choicesValues[#sbag.choicesValues+1] = bagrule:formatValue()
-                sbag.bagrules[#sbag.bagrules+1] = bagrule
-                win:AddItem(bagrule)
-            end
-        end
+	-- Sort for execution before populating any UI that can read bag.rules.
+	table.sort(savedrules, BagRuleRunSortingFunction)
+
+	local displayRules = AutoCat.InitScrollBag(bagId)
+	for entry, bagrule in ipairs(displayRules) do
+		logDebug("[cacheInitBag] sbag ", entry, " bagrule.name ", bagrule.name)
+
+		sbag:append(bagrule:formatShow(),  bagrule:formatValue())
+		sbag.bagrules[#sbag.bagrules+1] = bagrule
 	end
-	win:UpdateScrollList()
 		
-		
-	if svdbag ~= nil then
-		table.sort(svdbag.rules, BagRuleRunSortingFunction)
-	end
+    -- load in the bagged rules (sorted by runpriority high-to-low) into the dropdown
+	logDebug("[cacheInitBag] Initializing ebag ", bagId, " with bagrules")
+	local bagrule
+	for entry = 1, countrules do
+		bagrule = savedrules[entry] 		-- BagRule {name, runpriority, showpriority, isHidden}
+		if not bagrule then break end
 
-	logDebug("[AutoCategory] Initializing bag ", bagId, " with bagrules")
-	do
-		local sn
-		local tt
-		local bagrule
-        if svdbag then
-            for entry = 1, #svdbag.rules do
-                bagrule = svdbag.rules[entry] -- BagRule {name, runpriority, showpriority, isHidden}
-                if not bagrule then break end
-
-                local ruleName = bagrule.name
-                bagrule:convertPriority()
-                logDebug("[AutoCategory] bag ", entry, " bagrule.name ", bagrule.name)
-                if not ename[ruleName] then
-                    ename[ruleName] = bagrule
-                    ebag.choicesValues[#ebag.choicesValues+1] = bagrule:formatValue()
-
-                    sn = bagrule:formatShow()
-                    tt = bagrule:formatTooltip()
-                    ebag.choices[#ebag.choices+1] = sn
-                    ebag.choicesTooltips[#ebag.choicesTooltips+1] = tt
-                else
-                    ename[ruleName] = bagrule
-                end
-            end
-        end
+		local ruleName = bagrule.name
+		logDebug("[cacheInitBag] ebag ", entry, " bagrule.name ", bagrule.name)
+		if not ename[ruleName] then
+			ebag:append(bagrule:formatShow(),  bagrule:formatValue(), bagrule:formatTooltip())
+		end
+		ename[ruleName] = bagrule
 	end
 
 end
@@ -499,32 +538,51 @@ end
 function AutoCat.cacheInitialize()
     -- initialize the rules-based lookups
     AutoCat.cacheRuleInitialize()
-	AutoCat.cacheBagInitialize()
-
+    AutoCat.cacheBagInitialize()
 end
 
 
+-- keep the level/parent layout of the predefined categories in the
+-- account saved rules: the predefined definitions come from code and
+-- are never saved, so a customized layout is collected as a per-name
+-- override and applied back onto the predefined rules at every load
+function AutoCat.SyncPredefinedLayouts()
+    local acctRules = AutoCat.acctRules
+    if not acctRules then return end
+    local PL = AutoCategory.PredefinedLayouts
+    if not PL or not AutoCategory.RulesW then return end
+    acctRules.predefLayouts = PL.Collect(
+        AutoCategory.RulesW.ruleList)
+end
+
+function AutoCat.ApplyPredefinedLayouts()
+    local acctRules = AutoCat.acctRules
+    if not acctRules then return end
+    local PL = AutoCategory.PredefinedLayouts
+    if not PL or not AutoCategory.RulesW then return end
+    PL.Apply(acctRules.predefLayouts,
+        AutoCategory.RulesW.ruleList)
+end
+
 -- find and return the rule referenced by name
 function AutoCat.GetRuleByName(name)
-    if not name then
-        return nil
-    end
+    if not name then return nil end
 
-	local ndx = ac_rules.ruleNames[name]
-    if not ndx then
-        return nil
-    end
+	local rulesW = AutoCat.RulesW
+	local ndx = rulesW.ruleNames[name]
+    if not ndx then return nil end
 
-    return ac_rules.ruleList[ndx]
+    return rulesW.ruleList[ndx]
 end
 
 function AutoCat.GetBagRuleByName(bagId, name)
     if not name then return nil, nil end
     local bagrules = cache.entriesByShowBag[bagId]
-    if not bagrules then return nil end
+    if not bagrules then return nil, nil end
     
     -- Check if rule still exists in main list
-    if not ac_rules.ruleNames[name] then
+	local rulesW = AutoCat.RulesW
+    if not rulesW.ruleNames[name] then
         -- Stale entry detected - trigger cleanup for this bag
 		AutoCat.cacheInitBag(bagId)
         return nil, nil
@@ -545,31 +603,29 @@ function AutoCat.cache.AddRule(rule)
     if not rule or not rule.name then
         return "AddRule: Rule or name of rule was nil"
     end -- can't use a nil rule
-    if not rule.compile then 
-        setmetatable(rule,{__index = AutoCategory.RuleApiMixin})
-   end
-
+	AutoCat.attachRuleMixin(rule)
 
     if not rule.tag or rule.tag == "" then
         rule.tag = AC_EMPTY_TAG_NAME
     end
 
-    if ac_rules.tagGroups[rule.tag] == nil then
-        ac_rules.tagGroups[rule.tag] = CVT:New(nil, nil, CVT.USE_TOOLTIPS) -- uses choicesTooltips
+	local rulesW = AutoCat.RulesW
+    if rulesW.tagGroups[rule.tag] == nil then
+        rulesW.tagGroups[rule.tag] = CVT:New(nil, nil, CVT.USE_TOOLTIPS) -- uses choicesTooltips
     end
 
-	local rule_ndx = ac_rules.ruleNames[rule.name]
+	local rule_ndx = rulesW.ruleNames[rule.name]
     if rule_ndx then
 		-- rule already exists
 		-- overwrite rule with new one
-		ac_rules.ruleList[rule_ndx] = rule
+		rulesW.ruleList[rule_ndx] = rule
 
 	else
 		-- add the new rule
-		ac_rules.ruleList[#ac_rules.ruleList+1] = rule
-		rule_ndx = #ac_rules.ruleList
-		ac_rules.ruleNames[rule.name] = rule_ndx
-		ac_rules.tagGroups[rule.tag]:append(rule.name, nil, rule:getDesc())
+		rulesW.ruleList[#rulesW.ruleList+1] = rule
+		rule_ndx = #rulesW.ruleList
+		rulesW.ruleNames[rule.name] = rule_ndx
+		rulesW.tagGroups[rule.tag]:append(rule.name, nil, rule:getDesc())
     end
 
 	rule:compile()
@@ -585,8 +641,30 @@ local function setupContextMenu()
 		local name = GetItemName(bagId, slotIndex)
 		sysd("[AC] "..tostring(name).."   itemId = "..tostring(itemId))
 	end
+	local function AC_AddToCategoryMenu(bagId, slotIndex)
+		local bagTypeId = AutoCategory.getBagTypeId(bagId)
+		if not bagTypeId then return end
+
+		local CLM = AutoCategory.CategoryLevelMenu
+		local itemId = GetItemId(bagId, slotIndex)
+		local entries = {}
+		for _, destination in ipairs(CLM.GetMoveDestinations(bagTypeId)) do
+			local name = destination.name
+			local action
+			if not destination.rule:isPredefined() then
+				action = function()
+					CLM.MoveItemToCategory(bagTypeId, name, itemId)
+				end
+			end
+			entries[#entries + 1] = { label = destination.label, action = action }
+		end
+		AutoCategory.ScrollMenu.AddNativeSubmenu(GetString(SI_AC_MENU_CM_MOVE_ITEM_SUBMENU), entries)
+	end
+
 	local function AC_AddMenuItem(rowControl, slotActions)
 		local bagId, slotIndex = ZO_Inventory_GetBagAndIndex(rowControl)
+		AutoCategory.ScrollMenu.Hide()
+		AC_AddToCategoryMenu(bagId, slotIndex)
 		AddCustomMenuItem("AC: Get itemId", function() AC_GetItem(rowControl) end, MENU_ADD_OPTION_LABEL)
         if AutoCat.displayItem then
 		    AddCustomMenuItem("AC: Debug", function() AutoCat.displayItem(bagId, slotIndex) end, MENU_ADD_OPTION_LABEL)
@@ -598,43 +676,47 @@ local function setupContextMenu()
 end
 
 function AutoCat.initializePlugins()
-	-- initialize plugins
-	for n, v in pairs(AutoCat.Plugins) do
-		if v and v.init then
-			v.init()
+	-- Initialize registered plugins.
+	for _, plugin in pairs(AutoCat.Plugins) do
+		if plugin and plugin.init then
+			SF.safeCall10(plugin.init)
 		end
 	end
-
 end	
 
--- Add the rules in a table of rules to the combined, acctRules, and predefinedRules lists
--- as appropriate.
--- The table must be { rules = {} } and tbl.rules contains the list of rules.
---
--- The tblname is used only for AutoCat_Logger()/logDebug() messages - i.e. debugging.
---
--- The ispredef flag signals that ALL of the rules in the source table are predefines if true.
---
+--[[ Add the rules in a table of rules to the combined, acctRules, and predefinedRules lists
+	as appropriate.
+	The table must be { rules = {} } and tbl.rules contains the list of rules.
+
+	The tblname is used only for AutoCat_Logger()/logDebug() messages - i.e. debugging.
+
+	The ispredef flag signals that ALL of the rules in the source table are predefines if true.
+--]]
 local function addTableRules(tbl, tblname, ispredef)
-	if not tbl.rules or tbl.rules == ac_rules.ruleList then return end
+	local rulesW = AutoCat.RulesW
+	if not tbl or not tbl.rules or tbl.rules == rulesW.ruleList then return end
 
 	AutoCat_Logger():Info("Adding rules from table "..(tblname or "unknown").."  count = "..#tbl.rules)
 
 	local newName
+	rulesW.ruleList = rulesW.ruleList or {}
+	rulesW.ruleNames = rulesW.ruleNames or {}
 
 	-- add a rule to the combined rules list and the name-lookup
 	local function addCombinedRule(rl)
-		ac_rules.ruleList = SF.safeTable(ac_rules.ruleList)
-		local n = ac_rules.ruleNames[rl.name]
+		local n = rulesW.ruleNames[rl.name]
+		local ruleList = rulesW.ruleList
+		local newListLen = #ruleList + 1
 		if not n then
-			ac_rules.ruleList[#ac_rules.ruleList+1] = rl
-			logDebug("[AutoCategory] Adding rule ", rl.name, " to ac_rules.ruleList ndx=", #ac_rules.ruleList)
-			ac_rules.ruleNames[rl.name] = #ac_rules.ruleList
+			ruleList[newListLen] = rl
+			logDebug("[AutoCategory] Adding rule ", rl.name, " to rulesW.ruleList ndx=", newListLen)
+			rulesW.ruleNames[rl.name] = newListLen
 			return true
+			
 		else
-			ac_rules.ruleList[n] = rl
-			logDebug("[AutoCategory] Overwriting rule ", rl.name, " to Rulac_rulesesW.ruleList ndx=", n)
-			ac_rules.ruleNames[rl.name] = n
+			ruleList[n] = rl
+			logDebug("[AutoCategory] Overwriting rule ", rl.name, " in rulesW.ruleList ndx=", n)
+			rulesW.ruleNames[rl.name] = n
 		end
 		return false
 	end
@@ -654,18 +736,17 @@ local function addTableRules(tbl, tblname, ispredef)
 		end
 	end
 
-	-- process all of the rules in the table
+	--- aliases
 	local getRuleByName = AutoCat.GetRuleByName
 	local getUsableRuleName = AutoCat.GetUsableRuleName
+	-- process all of the rules in the table
 	local v, r
 	for k=#tbl.rules, 1, -1 do
 		v = tbl.rules[k]
 		if ispredef == true then
 			v.pred=1
 		end
-        if not v.compile then 
-            setmetatable(v,{__index = AutoCategory.RuleApiMixin})
-        end
+		AutoCat.attachRuleMixin(v)
 
 		r = getRuleByName(v.name)
 		if r then
@@ -718,11 +799,12 @@ AutoCategory._addTableRules = addTableRules
 -- cannot use this until after addons are finally loaded!!
 local function loadPluginPredefines()
 	logDebug ("[AutoCategory] Executing loadPluginPredefines ")
-	-- add plugin predefined rules to the base predefined rules
+	-- Add each plugin's predefined rules to AutoCat.predefinedRules.
 	for name, plugin in pairs(AutoCat.Plugins) do
-		if plugin.predef then
+		if plugin.predef and #plugin.predef > 0 then
 			-- process all of the rules in the table
 			addTableRules( { rules=plugin.predef}, name..".predefinedRules", true)
+
         else
             AutoCat_Logger():Info("No predefinedRules to add from "..name)
 		end
@@ -746,6 +828,15 @@ local function assertBagRuleMixins()
     AutoCategory.foreachBag(func)
 end
 
+function AutoCategory:setChecking(bagId, slotIndex)
+	-- set up bagId and slotIndex to "pass in" to the rule functions
+    self.checking = SF.safeClearTable(self.checking)
+    self.checking.BagId = bagId
+    self.checking.SlotIndex = slotIndex
+    self.checking.ItemLink = GetItemLink(bagId, slotIndex)
+end
+
+
 -- Load the saved variables and rules tables
 local function loadSavedVars()
     local isEmpty = SF.isEmpty
@@ -757,12 +848,36 @@ local function loadSavedVars()
 	if isEmpty(AutoCat.acctSaved.bags) then 
 		defaultMissing(AutoCat.acctSaved.bags, AutoCat.defaultAcctBagSettings.bags)
 	end
-	if isEmpty(AutoCat.charSaved.bags) then
+	if isEmpty(AutoCat.acctSaved.general) then 
+		defaultMissing(AutoCat.acctSaved.general, AutoCat.defaultAcctSettings.general)
+	end
+	-- when the account-wide setting is on, the per-character bags are never
+	-- read (and are cleaned up by SavedVarsCompact) - do not fill them back
+	-- with the default categories
+	if isEmpty(AutoCat.charSaved.bags) and not AutoCat.charSaved.accountWide then
 		defaultMissing(AutoCat.charSaved.bags, AutoCat.defaultAcctBagSettings.bags)
+	end
+	if isEmpty(AutoCat.charSaved.general) then 
+		defaultMissing(AutoCat.charSaved.general, AutoCat.defaultCharSettings.general)
 	end
 
 	-- There are no char-level variables for AutoCatRules!
     AutoCat.acctRules  = SF.getAcctSavedVars("AutoCatRules", 1.1, AutoCat.default_rules)
+
+    -- size optimization of the saved variables file (see SavedVarsCompact.lua):
+    -- fill the trimmed defaults back into the current account's bag rules, then
+    -- drop the dead per-character data and trim the other accounts' sections
+    -- in the raw table (the game writes the whole file at logout)
+    local SVC = AutoCategory.SavedVarsCompact
+    if SVC then
+        if not AutoCat.charSaved.accountWide then
+            SVC.InflateBagRules(AutoCat.charSaved.bags)
+        end
+        SVC.InflateBagRules(AutoCat.acctSaved.bags)
+        SVC.CleanupDeadCharacterData(_G["AutoCategorySavedVars"])
+        SVC.TrimOtherAccounts(_G["AutoCategorySavedVars"],
+            GetDisplayName and GetDisplayName() or nil)
+    end
 end
 
 -- setup that needs to be done when the addon is loaded into the game
@@ -792,6 +907,13 @@ end
 -- Unload handling – make sure the hooks are cleared when the add‑on stops
 function AutoCategory:OnAddOnUnloaded(eventCode, addonName)
     if addonName ~= self.name then return end
+
+    -- trim the redundant default values from the current account's
+    -- bag rules before the game writes the saved variables file
+    local SVC = AutoCategory.SavedVarsCompact
+    if SVC and self.charSaved then
+        SVC.TrimCurrentAccount(self.acctSaved, self.charSaved)
+    end
 
     AutoCat.UnHookKeyboardMode()
 
@@ -846,7 +968,17 @@ function AutoCat.onPlayerActivated()
 	addTableRules(AutoCat.charSaved, ".charSaved", false)
 	AutoCat.charSaved.rules = nil	-- no longer used
 
-	logDebug("[AutoCategory] 2.5 predefined ", SF.GetSize(AutoCat.predefinedRules))
+
+	-- the level/parent layouts the user gave to the predefined
+	-- categories are kept as per-name overrides in the account saved
+	-- rules: apply them onto the freshly loaded rules before the
+	-- rules are compiled and the settings menus built
+	AutoCat.ApplyPredefinedLayouts()
+
+	if logWouldDebug() then
+		-- protects SF.GetSize execution
+		logDebug("[AutoCategory] 2.5 predefined ", SF.GetSize(AutoCat.predefinedRules))
+	end
 
     AutoCat.UpdateCurrentSavedVars()
 	AutoCat.initializePlugins()
@@ -988,7 +1120,238 @@ local function getBagTypeId(header)
 	return bagTypeId
 end
 
--- called from AutoCategory.xml
+local HEADER_DRAG_EVENT = "AutoCategory_InventoryHeaderDrag"
+local headerDrag
+
+local function inventoryHeaderData(control)
+    local slot = control and control.slot
+    local data = slot and slot.dataEntry and slot.dataEntry.data
+    if data and data.AC_isHeader then return data end
+end
+
+-- After a drop on a category of the same bag, choose where the moved
+-- category lands: at the top level, as its own level 1 category, or
+-- nested under the category it was dropped on. An impossible
+-- destination stays visible but inert, like the Move To submenu.
+local function showDropChoices(targetHeader, bagTypeId, drag, targetName)
+    local CLM = AutoCat.CategoryLevelMenu
+    local rows = {}
+    if drag.label then
+        rows[#rows + 1] = { label = drag.label, kind = "header" }
+    end
+    local function addChoice(label, parentName)
+        local action
+        if CLM.CanMoveSubtreeToParent(bagTypeId, drag.ruleName, parentName) then
+            action = function()
+                CLM.MoveSubtreeAndRefresh(bagTypeId, drag.ruleName, parentName)
+            end
+        end
+        rows[#rows + 1] = { label = label, action = action }
+    end
+    addChoice(GetString(SI_AC_DROP_CHOICE_LEVEL_ONE), nil)
+    addChoice(string.format(GetString(SI_AC_DROP_CHOICE_CHILD), targetName),
+        targetName)
+    -- nothing to choose when neither destination can take the category
+    if rows[#rows].action == nil and rows[#rows - 1].action == nil then return end
+    AutoCat.ScrollMenu.Show(targetHeader, rows, { visibleRows = #rows })
+end
+
+-- Scroll list row controls can be recycled under the pointer. Keep the
+-- source rule name, and resolve the row being hovered only on release.
+function AC_ItemRowHeader_OnDragStart(header, button)
+    if button ~= MOUSE_BUTTON_INDEX_LEFT or headerDrag then return end
+    local data = inventoryHeaderData(header)
+    local contents = header:GetParent()
+    if not data or not contents then return end
+
+    local bagTypeId = getBagTypeId(header)
+    local CLM = AutoCat.CategoryLevelMenu
+    local rule = CLM.HeaderRuleForDrag(bagTypeId, data.AC_categoryName)
+    local drag = {
+        ruleName = rule and rule.name,
+        label = data.AC_displayName or data.AC_categoryName,
+    }
+    headerDrag = drag
+    if rule then
+        AutoCat.ScrollMenu.Hide()
+        AutoCat.OrderList.ShowDragLabel(data.AC_displayName or data.AC_categoryName)
+    end
+
+    EVENT_MANAGER:RegisterForEvent(HEADER_DRAG_EVENT, EVENT_GLOBAL_MOUSE_UP, function(_, released)
+        if released ~= MOUSE_BUTTON_INDEX_LEFT then return end
+        EVENT_MANAGER:UnregisterForEvent(HEADER_DRAG_EVENT, EVENT_GLOBAL_MOUSE_UP)
+        if drag.ruleName then AutoCat.OrderList.HideDragLabel() end
+
+        local parentRule, targetHeader
+        if drag.ruleName and not contents:IsControlHidden() then
+            local target = WINDOW_MANAGER:GetMouseOverControl()
+            -- Only a header in the same scroll list can be the target.
+            while target and target ~= contents do
+                local parent = target:GetParent()
+                if parent == contents then
+                    local targetData = not target:IsControlHidden() and inventoryHeaderData(target)
+                    if targetData and getBagTypeId(target) == bagTypeId then
+                        parentRule = CLM.HeaderRuleForDrag(bagTypeId, targetData.AC_categoryName)
+                        if parentRule then targetHeader = target end
+                    end
+                    break
+                end
+                target = parent
+            end
+        end
+
+        -- Let the row's mouse-up finish without toggling its collapsed
+        -- state, regardless of the order of the global and row events.
+        zo_callLater(function()
+            if headerDrag ~= drag then return end
+            headerDrag = nil
+            if parentRule and targetHeader and not contents:IsControlHidden() then
+                showDropChoices(targetHeader, bagTypeId, drag, parentRule.name)
+            end
+        end, 0)
+    end)
+end
+
+function AC_ItemRowHeader_OnMouseUp(header, button, upInside)
+    if not upInside or headerDrag then return end
+    if button == MOUSE_BUTTON_INDEX_LEFT then
+        AC_ItemRowHeader_OnMouseClicked(header)
+    elseif button == MOUSE_BUTTON_INDEX_RIGHT then
+        AC_ItemRowHeader_OnShowContextMenu(header)
+    end
+end
+
+-- The names of the sub-levels displayed under a category of a bag: the
+-- ones present in the inventory lists of that bag type (every entry
+-- carries its full level chain), and the folded ones remembered in the
+-- collapses table - those are absent from the lists while folded, or
+-- hidden under a folded level. Deduplicated; the category itself is
+-- never included.
+local function subLevelNames(fullName, bagTypeId)
+    local names = {}
+    local seen = {}
+    local function add(name)
+        if not seen[name] then
+            seen[name] = true
+            names[#names + 1] = name
+        end
+    end
+    for _, info in pairs(inven_data) do
+        local listView = info.listView
+        local dataList = listView and ZO_ScrollList_GetDataList(listView)
+        if dataList then
+            for _, entry in ipairs(dataList) do
+                local data = entry and entry.data
+                if data and data.AC_bagTypeId == bagTypeId
+                        and CategoryTree.IsSubLevelOf(
+                            data.AC_categoryName, fullName) then
+                    add(data.AC_categoryName)
+                end
+            end
+        end
+    end
+    local collapsedNames = AutoCat.saved.collapses[bagTypeId]
+    if collapsedNames then
+        for name in pairs(collapsedNames) do
+            if CategoryTree.IsSubLevelOf(name, fullName) then
+                add(name)
+            end
+        end
+    end
+    return names
+end
+
+
+-- The names of the category headers currently displayed in the
+-- inventory lists of a bag, in display order: exactly the
+-- categories the player sees in that bag - a hidden or empty
+-- category has no header. The display-priority moves use this to
+-- find the category displayed just above or below: the visible
+-- display order of the bag, never the hidden or empty
+-- categories. The manager supplies the specific list it was opened from.
+function AutoCategory.GetDisplayedHeaders(bagTypeId, sourceList)
+    if bagTypeId == nil then return nil end
+    local names = {}
+    local seen = {}
+    local function collect(listView)
+        local dataList = listView and ZO_ScrollList_GetDataList
+            and ZO_ScrollList_GetDataList(listView)
+        if not dataList then return false end
+        for _, entry in ipairs(dataList) do
+            local data = entry and entry.data
+            if data and data.AC_isHeader
+                    and data.AC_bagTypeId == bagTypeId
+                    and type(data.AC_categoryName) == "string"
+                    and data.AC_categoryName ~= ""
+                    and not seen[data.AC_categoryName] then
+                seen[data.AC_categoryName] = true
+                names[#names + 1] = data.AC_categoryName
+            end
+        end
+        return true
+    end
+    if sourceList then
+        if not collect(sourceList) then return nil end
+    else
+        for _, info in pairs(inven_data) do collect(info.listView) end
+    end
+    return names
+end
+
+-- The names of every category of a bag that Collapse All has to fold:
+-- the headers present in the inventory lists of that bag type, the
+-- full chains of its bag rules (the levels of a folded parent are
+-- absent from the lists) and the folded ones remembered in the
+-- collapses table. Deduplicated.
+local function bagCategoryNames(bagTypeId)
+    local names = {}
+    local seen = {}
+    local function add(name)
+        if type(name) == "string" and name ~= "" and not seen[name] then
+            seen[name] = true
+            names[#names + 1] = name
+        end
+    end
+    for _, info in pairs(inven_data) do
+        local listView = info.listView
+        local dataList = listView and ZO_ScrollList_GetDataList(listView)
+        if dataList then
+            for _, entry in ipairs(dataList) do
+                local data = entry and entry.data
+                if data and data.AC_bagTypeId == bagTypeId
+                        and data.AC_categoryName then
+                    add(data.AC_categoryName)
+                end
+            end
+        end
+    end
+    local CLM = AutoCategory.CategoryLevelMenu
+    local savedBag = AutoCat.saved.bags[bagTypeId]
+    if savedBag and savedBag.rules and CLM and CLM.RuleChainPrefixes then
+        for i = 1, #savedBag.rules do
+            local rule = savedBag.rules[i]
+            if rule and type(rule.name) == "string"
+                    and rule.name ~= "" then
+                -- the level and the parent live on the global
+                -- rule; an orphan bag entry falls back to its own
+                -- name
+                local grule = AutoCategory.GetRuleByName(rule.name)
+                local prefixes = CLM.RuleChainPrefixes(grule or rule)
+                for j = 1, #prefixes do
+                    add(prefixes[j])
+                end
+            end
+        end
+    end
+    local collapsedNames = AutoCat.saved.collapses[bagTypeId]
+    if collapsedNames then
+        for name in pairs(collapsedNames) do
+            add(name)
+        end
+    end
+    return names
+end
+-- called from XML/AutoCategory.xml
 function AC_ItemRowHeader_OnMouseEnter(header)
     local cateName = header.slot.dataEntry.data.AC_categoryName
     local bagTypeId = getBagTypeId(header)
@@ -1011,13 +1374,13 @@ function AC_ItemRowHeader_OnMouseEnter(header)
     end
 end
 
--- called from AutoCategory.xml
+-- called from XML/AutoCategory.xml
 function AC_ItemRowHeader_OnMouseExit(header)
     local markerBG = header:GetNamedChild("CollapseMarkerBG")
     markerBG:SetHidden(true)
 end
 
--- called from AutoCategory.xml
+-- called from XML/AutoCategory.xml
 -- collapse/expand a header by clicking on the -/+ icon
 function AC_ItemRowHeader_OnMouseClicked(header)
     if (AutoCat.acctSaved.general["SHOW_CATEGORY_COLLAPSE_ICON"] == false) then
@@ -1032,17 +1395,61 @@ function AC_ItemRowHeader_OnMouseClicked(header)
     AutoCat.RefreshCurrentList()
 end
 
--- called from AutoCategory.xml
--- context menu for collapse/expand on category headers
-function AC_ItemRowHeader_OnShowContextMenu(header)
+-- The inventory-item context menu continues to use LibCustomMenu.
+local function createHeaderScrollableMenu(menuRows)
+    local function addItem(label, action)
+        menuRows[#menuRows + 1] = { label = label, action = action }
+    end
+    return {
+        addItem = addItem,
+        addDivider = function() menuRows[#menuRows + 1] = { kind = "divider" } end,
+        addSubMenu = function(title, entries, options)
+            local copyAction = options and options.copyAction
+            local rows = {}
+            for _, entry in ipairs(entries) do
+                local slider = entry.slider
+                local label = entry.label
+                if entry.isHeader then
+                    rows[#rows + 1] = { label = label, kind = "header" }
+                elseif slider then
+                    rows[#rows + 1] = {
+                        label = slider.label, kind = "slider", slider = slider,
+                        tooltip = slider.tooltip,
+                    }
+                    rows[#rows + 1] = { kind = "divider" }
+                elseif copyAction then
+                    if entry.overwriteTooltip then label = "|cFF5555" .. label .. "|r" end
+                    rows[#rows + 1] = {
+                        label = label, kind = "check", setChecked = entry.onChecked,
+                        checked = function() return entry.selected == true end,
+                        tooltip = entry.overwriteTooltip,
+                    }
+                else
+                    rows[#rows + 1] = { label = label, action = entry.callback, kind = entry.kind }
+                end
+            end
+            if copyAction then
+                rows[#rows + 1] = {
+                    label = GetString(SI_AC_MENU_CM_COPY_SELECTED), action = copyAction,
+                }
+            end
+            menuRows[#menuRows + 1] = {
+                label = title, entries = rows, search = options and options.searchable,
+            }
+        end,
+    }
+end
+
+local function showHeaderContextMenu(header, cateName, bagTypeId, displayName, sourceList)
     ClearMenu()
-    local cateName = header.slot.dataEntry.data.AC_categoryName
-    local bagTypeId = getBagTypeId(header)
+    local rows = {}
+    local menu = createHeaderScrollableMenu(rows)
+    local addItem = menu.addItem
 
 	-- add either single Expand or Collapse to menu as appropriate for category state
     local collapsed = AutoCat.IsCategoryCollapsed(bagTypeId, cateName)
     if collapsed then
-        AddMenuItem(
+        addItem(
             L(SI_CONTEXT_MENU_EXPAND),
             function()
                 setCategoryCollapsed(bagTypeId, cateName, false)
@@ -1051,7 +1458,7 @@ function AC_ItemRowHeader_OnShowContextMenu(header)
         )
 
     else
-        AddMenuItem(
+        addItem(
             L(SI_CONTEXT_MENU_COLLAPSE),
             function()
                 setCategoryCollapsed(bagTypeId, cateName, true)
@@ -1060,32 +1467,89 @@ function AC_ItemRowHeader_OnShowContextMenu(header)
         )
     end
 
+    -- "Collapse All Sub-Levels": the Collapse All operation scoped to
+    -- the sub-levels of the clicked category - every lower-level header
+    -- of the chain folds, the category itself keeps its own items and
+    -- its folded sub-headers. Offered whenever the category has
+    -- sub-levels, like Collapse All is always offered, so the entry no
+    -- longer disappears once every sub-level is already folded.
+    local subLevels = subLevelNames(cateName, bagTypeId)
+    local anySubCollapsed = false
+    for _, name in ipairs(subLevels) do
+        if AutoCat.IsCategoryCollapsed(bagTypeId, name) then
+            anySubCollapsed = true
+        end
+    end
+    if #subLevels > 0 then
+        addItem(
+            L(SI_CONTEXT_MENU_COLLAPSE_LEVEL_ALL),
+            function()
+                for _, name in ipairs(subLevels) do
+                    setCategoryCollapsed(bagTypeId, name, true)
+                end
+                AutoCat.RefreshCurrentList()
+            end
+        )
+    end
+    -- "Expand All Sub-Levels": expand the category itself when folded,
+    -- and every folded sub-level with it
+    if anySubCollapsed
+            or AutoCat.IsCategoryCollapsed(bagTypeId, cateName) then
+        addItem(
+            L(SI_CONTEXT_MENU_EXPAND_LEVEL_ALL),
+            function()
+                setCategoryCollapsed(bagTypeId, cateName, false)
+                for _, name in ipairs(subLevels) do
+                    setCategoryCollapsed(bagTypeId, name, false)
+                end
+                AutoCat.RefreshCurrentList()
+            end
+        )
+    end
+
 	-- add Expand All to menu
-    AddMenuItem(
+    addItem(
         L(SI_CONTEXT_MENU_EXPAND_ALL),
         function()
-            for k, _ in pairs(AutoCat.saved.collapses[bagTypeId]) do
-				setCategoryCollapsed(bagTypeId,k,false)
-            end
+            AutoCat:ExpandAllCategories(bagTypeId)
             AutoCat.RefreshCurrentList()
         end
     )
 
-	-- add Collapse All to menu
-    AddMenuItem(
+	-- add Collapse All to menu: fold every category of the bag, not
+	-- only the already folded ones (the collapses table holds only
+	-- those), so the names come from the displayed headers and from
+	-- the chains of the bag rules
+    addItem(
         L(SI_CONTEXT_MENU_COLLAPSE_ALL),
         function()
-            for k, _ in pairs(AutoCat.saved.collapses[bagTypeId]) do
-				setCategoryCollapsed(bagTypeId,k,true)
-            end
-			setCategoryCollapsed(bagTypeId,AutoCat.saved.appearance["CATEGORY_OTHER_TEXT"],true)
+            AutoCat:CollapseAllCategories(bagTypeId)
             AutoCat.RefreshCurrentList()
         end
     )
-    ShowMenu()
+    -- the AutoCategory entries: the "Rule" submenu, the "Level"
+    -- submenu, the "Move To" and "Copy To" submenus, the category
+    -- creation and the removal from the bag (a no-op for headers
+    -- with no operable backing rule, except for New Category)
+    AutoCategory.AddCategoryLevelMenuEntries(cateName, bagTypeId, menu, displayName, sourceList)
+    AutoCategory.ScrollMenu.Show(header, rows, { visibleRows = 15, submenuRows = 15 })
 end
 
--- called from binding.xml
+-- Called from XML/AutoCategory.xml on right mouse-up over a category header.
+function AC_ItemRowHeader_OnShowContextMenu(header)
+    local data = header.slot.dataEntry.data
+    local cateName, displayName = data.AC_categoryName, data.AC_displayName
+    local bagTypeId = getBagTypeId(header)
+    -- Inventory rows are parented to the ZO_ScrollList's Contents control.
+    local contents = header:GetParent()
+    local sourceList = contents and contents:GetParent()
+    -- Open after the right-click's global mouse-up has been processed.
+    zo_callLater(function()
+        showHeaderContextMenu(header, cateName, bagTypeId, displayName, sourceList)
+    end, 0)
+end
+
+-- called from XML/Bindings.xml
 -- toggle AutoCategory on or off
 function AC_Binding_ToggleCategorize()
     AutoCat.Enabled = not AutoCat.Enabled
