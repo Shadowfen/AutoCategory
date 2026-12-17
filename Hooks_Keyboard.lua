@@ -541,8 +541,8 @@ local function rebuildScrollData(zo_inventory)
         if zo_inventory.altFreeSlotType == INVENTORY_GUILD_BANK then
             zo_callLater(function()
                 local freshData = ZO_ScrollList_GetDataList(list)
-                if freshData and #freshData > 0 then
-                    rebuildScrollData(zo_inventory)
+                if freshData and #freshData > 0 and not list:IsHidden() then
+                    PLAYER_INVENTORY:ApplySort(INVENTORY_GUILD_BANK)
                 end
             end, 100)
         end
