@@ -8,7 +8,7 @@ local logDebug = AutoCategory.logDebug
 -- uniqueIDs of items that have been updated (need rule re-execution),
 -- based on PLAYER_INVENTORY:OnInventorySlotUpdated hook
 local forceRuleReloadByUniqueIDs = {}
-local pendingUpdates = {}     -- list of waiting to go to forceRuleReloadByUniqueIDs, UID -> timestamp
+local pendingUpdates = {}     -- list of waiting to go to forceRuleReloadByUniqueIDs, true/nil
 
 
 AutoCategory.dataCount = {}
@@ -61,11 +61,15 @@ local CATEGORY_HEADER = 998
 -- convenience function
 -- returns true if value1 is nil or if value1 < value2
 -- returns false otherwise
+-- Booleans are ordered false < true.
 local function NilOrLessThan(value1, value2)
     if value1 == nil then
         return true
 
     elseif value2 == nil then
+        return false
+
+	elseif value1 == value2 then
         return false
 
 	elseif type(value1) == "boolean" then
@@ -74,6 +78,7 @@ local function NilOrLessThan(value1, value2)
 
     return value1 < value2
 end
+
 
 -- ---------------------------------------------------
 -- Category Header functions
@@ -107,6 +112,7 @@ local function getHeaderFace()
 end
 
 -- setup function for category header type to be added to the scroll list
+-- Note: overrideOptions is unused.
 local function setup_InventoryItemRowHeader(rowControl, slot, overrideOptions)
 	--aliases
 	local acctSaved = AutoCategory.acctSaved
@@ -541,8 +547,9 @@ local function rebuildScrollData(zo_inventory)
         if zo_inventory.altFreeSlotType == INVENTORY_GUILD_BANK then
             zo_callLater(function()
                 local freshData = ZO_ScrollList_GetDataList(list)
-                if freshData and #freshData > 0 then
-                    rebuildScrollData(zo_inventory)
+                if freshData and #freshData > 0 and not list:IsHidden() then
+                    --rebuildScrollData(zo_inventory)
+					PLAYER_INVENTORY:ApplySort(INVENTORY_GUILD_BANK)
                 end
             end, 100)
         end
@@ -613,9 +620,10 @@ local function prehookSort(self, inventoryType)
 									zo_inventory.currentSortOrder)
 		end
 
-	if sceneName == "bank" or sceneName == "guildBank" then
+	--[[if sceneName == "bank" or sceneName == "guildBank" then
 		needsReload = false
 	end
+	--]]
 
     rebuildScrollData(zo_inventory)
 
@@ -640,13 +648,13 @@ local function prehookCraftSort(self)
 		handleRules(scrollData, true, AC_BAG_TYPE_CRAFTSTATION)
 
 		-- add header rows
-		self.list.data = createNewScrollData(scrollData) --, self.sortFunction)
+		self.list.data = createNewScrollData(scrollData)
 	end
 	-- continue on to run follow-on hooks
 	return false
 end
 
-local function updateHook(zo_inventory)
+local function updateHook()
     local forceReload = forceRuleReloadByUniqueIDs
 
     for uid in pairs(pendingUpdates) do
@@ -655,9 +663,13 @@ local function updateHook(zo_inventory)
 
     pendingUpdates = SF.safeClearTable(pendingUpdates)
 
-    rebuildScrollData(zo_inventory)
-end
+    local inventoryType = PLAYER_INVENTORY.selectedTabType
+    local zo_inventory = PLAYER_INVENTORY.inventories[inventoryType]
 
+    if zo_inventory then
+        rebuildScrollData(zo_inventory)
+    end
+end
 
 
 -- prehook parameters, not the event parameters
@@ -677,7 +689,7 @@ local function onStackItems(evtid, bagId)
 	AutoCategory.RefreshList(invType)
 end
 
-
+local callLater
 function AutoCategory.HookKeyboardMode()
 	--Add a new header row data type
 	local rowHeight = AutoCategory.acctSaved.appearance["CATEGORY_HEADER_HEIGHT"]

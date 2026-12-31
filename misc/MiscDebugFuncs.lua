@@ -1,5 +1,7 @@
 local SF = LibSFUtils
 local AutoCat = AutoCategory
+local AC_UI = AutoCategory.AC_UI
+
 
 local saved = AutoCat.saved
 local cache = AutoCat.cache
@@ -203,7 +205,7 @@ local specializedItemTypeMap = {
 	["siege_trebuchet"] = SPECIALIZED_ITEMTYPE_SIEGE_TREBUCHET,
 	["siege_universal"] = SPECIALIZED_ITEMTYPE_SIEGE_UNIVERSAL,
 	["soul_gem"] = SPECIALIZED_ITEMTYPE_SOUL_GEM,
-	["spellcrafting_tablet"] = SPECIALIZED_ITEMTYPE_SPELLCRAFTING_TABLET,
+	--["spellcrafting_tablet"] = SPECIALIZED_ITEMTYPE_SPELLCRAFTING_TABLET,
 	["spice"] = SPECIALIZED_ITEMTYPE_SPICE,
 	["style_material"] = SPECIALIZED_ITEMTYPE_STYLE_MATERIAL,
 	["tabard"] = SPECIALIZED_ITEMTYPE_TABARD,

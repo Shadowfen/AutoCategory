@@ -19,9 +19,10 @@ function ZO_Fence_Keyboard:OnEnterLaunder(totalLaunders, laundersUsed)
 			-- this row is not a standard item row entry
 			-- fall back to default callback behaviour
 			local dataEntry = control.dataEntry
+			if not dataEntry then return end
 			if not data or data == dataEntry.data then
 				local dataTypeInfo = GetDataTypeInfo(self, dataEntry.typeId)
-				if dataTypeInfo.setupCallback then
+				if dataTypeInfo and dataTypeInfo.setupCallback then
 					dataTypeInfo.setupCallback(control, dataEntry.data, self)
 				end
 			end
@@ -29,7 +30,9 @@ function ZO_Fence_Keyboard:OnEnterLaunder(totalLaunders, laundersUsed)
 			return
 		end
 		-- end modification
-        ZO_CurrencyControl_SetCurrencyData(priceControl, CURT_MONEY, data.stackLaunderPrice, CURRENCY_SHOW_ALL, (GetCurrencyAmount(CURT_MONEY, CURRENCY_LOCATION_CHARACTER) < data.stackLaunderPrice))
+		if not data then return end
+        ZO_CurrencyControl_SetCurrencyData(priceControl, CURT_MONEY, data.stackLaunderPrice, 
+				CURRENCY_SHOW_ALL, (GetCurrencyAmount(CURT_MONEY, CURRENCY_LOCATION_CHARACTER) < data.stackLaunderPrice))
         ZO_CurrencyControl_SetCurrency(priceControl, ZO_KEYBOARD_CURRENCY_OPTIONS)
     end
 

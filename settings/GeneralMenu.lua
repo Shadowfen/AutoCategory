@@ -1,3 +1,5 @@
+local AC_UI = AutoCategory.AC_UI
+
 local description = AC_UI.description
 
         -- General Settings

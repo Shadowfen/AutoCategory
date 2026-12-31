@@ -197,17 +197,18 @@ end
 
 --[[ Reset all saved and runtime category collapse states. ]]
 function AutoCat.ResetCollapse(collapses)
-    if collapses then
-        for _, bagcol in pairs(collapses) do
-            if bagcol then
-                for categoryName in pairs(bagcol) do
-                    bagcol[categoryName] = nil
-                end
+    ensureCollapseSavedVars()
+    if not collapses then
+        collapses = AutoCat.saved.collapses
+    end
+
+    for _, bagcol in pairs(collapses) do
+        if bagcol then
+            for categoryName in pairs(bagcol) do
+                bagcol[categoryName] = nil
             end
         end
     end
-
-    ensureCollapseSavedVars()
 
     for bagId in pairs(AutoCat.saved.collapseExpiry) do
         AutoCat.saved.collapseExpiry[bagId] = nil

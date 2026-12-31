@@ -14,7 +14,7 @@ local SF = LibSFUtils
  
 AutoCategory = {
     name = "AutoCategory",
-    version = SF.colors.gold("4.7.1"),
+    version = SF.colors.gold("4.7.3"),
     settingName = "AutoCategory",
     settingDisplayName = SF.colors.gold("AutoCategory - Revised"),
     author = SF.colors.purple("Shadowfen, crafty35, RockingDice, Friday_the13_rus"),
@@ -28,7 +28,10 @@ AutoCategory = {
     rules = {},	--  [#] rule {rkey, name, tag, description, rule, pred, damaged, err}
     ARW = {},
     BulkMode = false,
-    categoryState = {}
+    categoryState = {},
+
+    -- Namespace for the AutoCategory user interface elements
+    AC_UI = {},
 }
 
 -- Create the delayed instantiation logger functor and utility functions for AutoCategory.
@@ -42,7 +45,7 @@ AutoCat_Logger, AutoCategory.logDebug, AutoCategory.logWouldDebug =
 --AutoCat_Logger():SetDebug(true)
 
 -- Namespace for the AutoCategory user interface elements
-AC_UI = {}
+--AC_UI = {}
 
 --[[ AutoCategory.RulesW - Working rule data and lookup tables.
     Singleton. Contains the active rule definitions and supporting lookup structures.

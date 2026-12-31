@@ -15,16 +15,18 @@ function AC_IS.Initialize()
         
         -- load supporting rule functions
         AutoCategory.AddRuleFunc("ismarkedis", AC_IS.RuleFunc.IsMarkedIS)
+        AutoCategory.AddRuleFunc("is_ismarked", AC_IS.RuleFunc.IsMarkedIS)
         return
     end
 
     -- assign dummy rule functions
 	AutoCategory.AddRuleFunc("ismarkedis", AutoCategory.dummyRuleFunc)
+	AutoCategory.AddRuleFunc("is_ismarked", AutoCategory.dummyRuleFunc)
 end
 
--- Implement ismarkedis() check function for Item Saver
+-- Implement is_ismarked() check function for Item Saver
 function AutoCategory_ItemSaver.RuleFunc.IsMarkedIS( ... )
-	local fn = "ismarkedis"
+	local fn = "is_ismarked"
 	if ItemSaver == nil then
 		return false
 	end

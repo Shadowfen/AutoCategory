@@ -1,3 +1,24 @@
+[COLOR="DeepSkyBlue"] 4.7.3 (163)[/COLOR]:
+[COLOR="MediumSlateBlue"]Breaking Change[/COLOR]
+[LIST]
+[*] The [COLOR="DarkOrange"]ismarked()[/COLOR] function is no longer assigned as an alias of [COLOR="MediumSeaGreen"]fco_ismarked()[/COLOR] (or anything else - too many addons want to use "ismarked()" so from now on all will have the addon initials attached to THEIR ismarked function.) Always use [COLOR="MediumSeaGreen"]fco_ismarked()[/COLOR] for FCOIS integration.
+[/LIST]
+[COLOR="MediumSlateBlue"]Other Changes[/COLOR]
+[LIST]
+[*] Fixed errors revealed by the static review that Baertram posted.
+[*] Added jewelry crafting materials rule to bags by default.
+[*] Modify the AddRuleFunc in the Plugin_API to disallow functions whose names are only spaces. Also produce a debug message if the function being added is overwriting a function that already exists.
+[*] Modify the RegisterPlugin in Plugin_API to discard malformed plugin entries.
+[*] Fixing errors in the following rule functions: [COLOR="MediumSeaGreen"]alphagear[/COLOR], [COLOR="MediumSeaGreen"]istreasure[/COLOR], [COLOR="MediumSeaGreen"]sptype[/COLOR], [COLOR="MediumSeaGreen"]equiptype[/COLOR], [COLOR="MediumSeaGreen"]istracked[/COLOR], [COLOR="MediumSeaGreen"]ck_isknown[/COLOR], [COLOR="MediumSeaGreen"]ck_isknowncat[/COLOR]
+[*] Added additional localizations for German for the FCOIS Plugin including for Dynamics 11-30.
+[*] Added the (preferred) alias [COLOR="MediumSeaGreen"]is_ismarked()[/COLOR] for the existing [COLOR="MediumSeaGreen"]ismarkedis()[/COLOR] integration with Item Saver (and presumeably Item Saver Lite). At some time in the future ismarkedis() will disappear leaving only [COLOR="MediumSeaGreen"]is_ismarked()[/COLOR].
+[/LIST]
+
+[COLOR="DeepSkyBlue"] 4.7.2 (162)[/COLOR]:
+[LIST]
+[*] Applied fix provided by montedono for intermittent UI error in ZO_ScrollList_UpdateScroll.
+[/LIST]
+
 [COLOR="DeepSkyBlue"] 4.7.1 (161)[/COLOR]:
 [LIST]
 [*] Removed debugging that was accidentally left in.

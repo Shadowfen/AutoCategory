@@ -2,7 +2,7 @@
 -- default (fallback) language, all strings that the addon uses MUST
 -- be defined here.
 
---base language is english, so the file en.lua shuld be kept empty!
+-- base language is english
 AutoCategory_localization_strings = AutoCategory_localization_strings  or {}
 
 AutoCategory_localization_strings["en"] = {
@@ -22,6 +22,7 @@ AutoCategory_localization_strings["en"] = {
     SI_AC_BAGTYPE_TOOLTIP_CRAFTSTATION = "Destruct/Improvement in Craft Station", 
     SI_AC_BAGTYPE_TOOLTIP_HOUSEBANK = "Home Storage Chests", 
     SI_AC_BAGTYPE_TOOLTIP_FURNVAULT = "Furniture Vault",
+    SI_AC_BAGTYPE_TOOLTIP_VENGEANCE = "Vengeance",
 
     -- Text Alignment Option strings
     SI_AC_ALIGNMENT_LEFT = "Left",
@@ -33,7 +34,7 @@ AutoCategory_localization_strings["en"] = {
     SI_AC_DEFAULT_NAME_NEW_CATEGORY = "NewCategory",
 
     -- warning strings
-    SI_AC_WARNING_CATEGORY_MISSING = "This category is missing, please make sure the category with this name exist.",
+    SI_AC_WARNING_CATEGORY_MISSING = "This category is missing, please make sure the category with this name exists.",
     SI_AC_WARNING_CATEGORY_NAME_EMPTY = "Category name cannot be empty.",
     SI_AC_WARNING_CATEGORY_NAME_DUPLICATED = "Name '%s' is duplicated, you can try '%s'.",
     SI_AC_WARNING_NEED_RELOAD_UI = "Need Reload UI",
@@ -46,16 +47,16 @@ AutoCategory_localization_strings["en"] = {
     -- Bag Settings strings
     SI_AC_MENU_SUBMENU_BAG_SETTING = "|c0066FF[Bag Setting]|r",
     SI_AC_MENU_BS_DROPDOWN_BAG = "Bag",
-    SI_AC_MENU_BS_DROPDOWN_BAG_TOOLTIP = "Select a bag to modify categories that are being used",
+    SI_AC_MENU_BS_DROPDOWN_BAG_TOOLTIP = "Select a bag to modify categories currently in use",
     SI_AC_MENU_BS_CHECKBOX_UNGROUPED_CATEGORY_HIDDEN = "Hide Ungrouped Items",
-    SI_AC_MENU_BS_CHECKBOX_UNGROUPED_CATEGORY_HIDDEN_TOOLTIP = "Check this will hide your ungrouped items (Others), you cannot find them in current bag setting!",
+    SI_AC_MENU_BS_CHECKBOX_UNGROUPED_CATEGORY_HIDDEN_TOOLTIP = "Checking this will hide your ungrouped items (Others), you cannot find them in current bag setting!",
 
     SI_AC_MENU_BS_DROPDOWN_CATEGORIES = "Categories",
     SI_AC_MENU_BS_SHOWDROPDOWN_CATEGORIES = "Display-ordered Categories",
     SI_AC_MENU_BS_SLIDER_CATEGORY_RUNPRIORITY = "Run Priority",
-    SI_AC_MENU_BS_SLIDER_CATEGORY_RUNPRIORITY_TOOLTIP = "Run Priority determines the that category rules are run on the bag, higher goes before lower.",
+    SI_AC_MENU_BS_SLIDER_CATEGORY_RUNPRIORITY_TOOLTIP = "Run Priority determines the order in which category rules are evaluated. Higher priorities are evaluated first.",
     SI_AC_MENU_BS_SLIDER_CATEGORY_SHOWPRIORITY = "Display Priority",
-    SI_AC_MENU_BS_SLIDER_CATEGORY_SHOWPRIORITY_TOOLTIP = "Display Priority determines the display order of the category in the bag, higher displays before lower.",
+    SI_AC_MENU_BS_SLIDER_CATEGORY_SHOWPRIORITY_TOOLTIP = "Display Priority determines the order in which categories are displayed. Higher priorities appear first.",
     SI_AC_MENU_BS_BUTTON_SHOW = "Show Category Order" ,
     SI_AC_TITLE_DSO = "Category Display Order",
     SI_AC_MENU_BS_BUTTON_SHOW_TOOLTIP = "Open a window that shows the categories in the display order that you have selected." ,
@@ -69,7 +70,7 @@ AutoCategory_localization_strings["en"] = {
     SI_AC_MENU_BS_RESET_ALL_SHOW_PRIOR = "Reset ALL Show Priorities for Bag",
 
     SI_AC_MENU_BS_CHECKBOX_CATEGORY_HIDDEN = "Hide Category",
-    SI_AC_MENU_BS_CHECKBOX_CATEGORY_HIDDEN_TOOLTIP = "Selected category and all items within the category will not appear in your bag if checked.",
+    SI_AC_MENU_BS_CHECKBOX_CATEGORY_HIDDEN_TOOLTIP = "The selected category and all items within the category will not appear in your bag if checked.",
 
     SI_AC_MENU_HEADER_ADD_CATEGORY = "Add Category",
     SI_AC_MENU_AC_DROPDOWN_TAG = "Tag",
@@ -83,7 +84,7 @@ AutoCategory_localization_strings["en"] = {
     -- Import Bag Settings strings
     SI_AC_MENU_HEADER_IMPORT_BAG_SETTING = "Import Bag Setting",
     SI_AC_MENU_IBS_DROPDOWN_IMPORT_FROM_BAG = "Import From Bag",
-    SI_AC_MENU_IBS_DROPDOWN_IMPORT_FROM_BAG_TOOLTIP = "Select a bag setting to import from.",
+    SI_AC_MENU_IBS_DROPDOWN_IMPORT_FROM_BAG_TOOLTIP = "Select the bag settings to import.",
     SI_AC_MENU_IBS_BUTTON_IMPORT = "Import",
     SI_AC_MENU_IBS_BUTTON_IMPORT_TOOLTIP = "Import will overwrite current bag setting.",
 
@@ -105,11 +106,11 @@ AutoCategory_localization_strings["en"] = {
     SI_AC_MENU_EC_EDITBOX_NAME = "Name",
     SI_AC_MENU_EC_EDITBOX_NAME_TOOLTIP = "Name cannot be duplicated.",
     SI_AC_MENU_EC_EDITBOX_TAG = "Tag",
-    SI_AC_MENU_EC_EDITBOX_TAG_TOOLTIP = "The category is visible only when you select its tag. <Empty> will be applied if leave the tag blank.",
+    SI_AC_MENU_EC_EDITBOX_TAG_TOOLTIP = "The category is visible only when you select its tag. <Empty> will be applied if you leave the tag blank.",
     SI_AC_MENU_EC_EDITBOX_DESCRIPTION = "Description",
-    SI_AC_MENU_EC_EDITBOX_DESCRIPTION_TOOLTIP = "To describe what is the category used for.",
+    SI_AC_MENU_EC_EDITBOX_DESCRIPTION_TOOLTIP = "Describes what the category is used for.",
     SI_AC_MENU_EC_EDITBOX_RULE = "Rule",
-    SI_AC_MENU_EC_EDITBOX_RULE_TOOLTIP = "Rules will be applied to bags to categorize items",
+    SI_AC_MENU_EC_EDITBOX_RULE_TOOLTIP = "Rules are applied to items in bags to determine their categories.",
     SI_AC_MENU_EC_BUTTON_LEARN_RULES = "Learn Rules",
     SI_AC_MENU_EC_BUTTON_LEARN_RULES_TOOLTIP = "Open on-line rule Help URL",
     SI_AC_MENU_EC_BUTTON_NEW_CATEGORY = "New",
@@ -120,22 +121,22 @@ AutoCategory_localization_strings["en"] = {
     SI_AC_MENU_EC_BUTTON_CHECK_RESULT_WARNING = "|cEECA00Warning - Unrecognized:|r",
     SI_AC_MENU_EC_BUTTON_CHECK_RULE_TOOLTIP = "Check if the rule has errors",
     SI_AC_MENU_EC_BUTTON_COPY_CATEGORY = "Copy",
-    SI_AC_MENU_EC_BUTTON_COPY_CATEGORY_TOOLTIP = "Make a new copy of selected category. (The copy of a predefined-category is no longer predefined and can be modified.)",
+    SI_AC_MENU_EC_BUTTON_COPY_CATEGORY_TOOLTIP = "Create a copy of selected category. (The copy of a predefined-category is no longer predefined and can be modified.)",
     SI_AC_MENU_EC_BUTTON_DELETE_CATEGORY = "Delete",
     SI_AC_MENU_EC_BUTTON_DELETE_CATEGORY_TOOLTIP = "Delete selected category. Note that a predefined category cannot be deleted.",
 
     -- Appearance Settings strings
     SI_AC_MENU_SUBMENU_APPEARANCE_SETTING = "|c0066FF[Appearance Setting]|r |c65000b(Keyboard-only)|r",
-    SI_AC_MENU_AS_DESCRIPTION_REFRESH_TIP = "Change the header text's appearance. Do not need to reload ui, you can just swap tabs to refresh them. *ONLY work in keyboard mode*",
+    SI_AC_MENU_AS_DESCRIPTION_REFRESH_TIP = "Change the header text's appearance. You do not need to reload the UI, you can just swap tabs to refresh them. *ONLY work in keyboard mode*",
     SI_AC_MENU_EC_DROPDOWN_CATEGORY_TEXT_FONT = "Category Text Font",
     SI_AC_MENU_EC_DROPDOWN_CATEGORY_TEXT_STYLE = "Category Text Style",
     SI_AC_MENU_EC_DROPDOWN_CATEGORY_TEXT_ALIGNMENT = "Category Text Alignment",
     SI_AC_MENU_EC_DROPDOWN_CATEGORY_TEXT_FONT_SIZE = "Category Text Font Size",
     SI_AC_MENU_EC_DROPDOWN_CATEGORY_TEXT_COLOR = "Category Text Color",
     SI_AC_MENU_EC_DROPDOWN_HIDDEN_CATEGORY_TEXT_COLOR = "Hidden Category Text Color",
-    SI_AC_MENU_EC_DROPDOWN_HIDDEN_CATEGORY_TEXT_COLOR_TT = "Hidden Category Names will be displayed in your inventory using this color, but will not display the items that belong to it.",
+    SI_AC_MENU_EC_DROPDOWN_HIDDEN_CATEGORY_TEXT_COLOR_TT = "Hidden category names will be displayed in your inventory using this color, but will not display the items that belong to it.",
     SI_AC_MENU_EC_EDITBOX_CATEGORY_UNGROUPED_TITLE = "Ungrouped Category Name",
-    SI_AC_MENU_EC_EDITBOX_CATEGORY_UNGROUPED_TITLE_TOOLTIP = "If no category is matched, the item will be put in this category.",
+    SI_AC_MENU_EC_EDITBOX_CATEGORY_UNGROUPED_TITLE_TOOLTIP = "If no category matches, the item will be put in this category.",
     SI_AC_MENU_EC_SLIDER_CATEGORY_HEADER_HEIGHT = "Category Header Height",
     SI_AC_MENU_EC_BUTTON_RELOAD_UI = "Reload UI",
 
@@ -148,12 +149,12 @@ AutoCategory_localization_strings["en"] = {
     SI_AC_MENU_GS_CHECKBOX_SHOW_CATEGORY_ITEM_COUNT_TOOLTIP = "Add a number to show how many items in the category after the category's name",
     SI_AC_MENU_GS_CHECKBOX_SHOW_CATEGORY_COLLAPSE_ICON = "Show Category Collapse Icon",
     SI_AC_MENU_GS_CHECKBOX_SHOW_CATEGORY_COLLAPSE_ICON_TOOLTIP = "Shows an icon to collapse/expand the categories.",
-    SI_AC_MENU_GS_CHECKBOX_SAVE_CATEGORY_COLLAPSE_STATUS = "Save Category Collapse Status",
-    SI_AC_MENU_GS_CHECKBOX_SAVE_CATEGORY_COLLAPSE_STATUS_TOOLTIP = "Will keep the categories collapsed/expanded as they are after quit/log out.",
+    SI_AC_MENU_GS_CHECKBOX_SAVE_CATEGORY_COLLAPSE_STATUS = "Save Category Collapse State",
+    SI_AC_MENU_GS_CHECKBOX_SAVE_CATEGORY_COLLAPSE_STATUS_TOOLTIP = "Remember which categories are collapsed or expanded after quitting or logging out.",
 	SI_AC_MENU_GS_CHECKBOX_SHOW_CATEGORY_SET_TITLE = "Show 'Set(name)' for autosets",
 	SI_AC_MENU_GS_CHECKBOX_SHOW_CATEGORY_SET_TITLE_TOOLTIP = "Show 'Set(name)' instead of 'name' in inventory for autosets",
     SI_AC_MENU_GS_DROPDOWN_CATEGORY_COLLAPSE_EXPIRY = "Category Collapse Expiry", 
-    SI_AC_MENU_GS_DROPDOWN_CATEGORY_COLLAPSE_EXPIRY_TOOLTIP = "How long to remember collapsed categories after they disappear from your bags.",
+    SI_AC_MENU_GS_DROPDOWN_CATEGORY_COLLAPSE_EXPIRY_TOOLTIP = "How long collapsed categories are remembered after they disappear from your bags.",
 
     -- Gamepad Settings strings
     SI_AC_MENU_SUBMENU_GAMEPAD_SETTING = "|c0066FF[Gamepad Settings]|r |c65000b(Gamepad-only)|r",
@@ -173,23 +174,23 @@ AutoCategory_localization_strings["en"] = {
     -- default Category Names
     SI_AC_DEFAULT_CATEGORY_ARMOR= "Armor",
     SI_AC_DEFAULT_CATEGORY_BOE= "BoE",
-    SI_AC_DEFAULT_CATEGORY_BOE_DESC= "Bind on Equip (BoE) gears for deconstructing or trading to group members",
+    SI_AC_DEFAULT_CATEGORY_BOE_DESC= "Bind on Equip (BoE) gear for deconstructing or trading to group members",
     SI_AC_DEFAULT_CATEGORY_BOP_TRADEABLE= "BoP Tradeable",
-    SI_AC_DEFAULT_CATEGORY_BOP_TRADEABLE_DESC= "Bind on Pickup (BoP) gears are tradeable to group members within a limited time.",
+    SI_AC_DEFAULT_CATEGORY_BOP_TRADEABLE_DESC= "Bind on Pickup (BoP) gear are tradeable to group members within a limited time.",
     SI_AC_DEFAULT_CATEGORY_DECONSTRUCT= "Deconstruct",
-    SI_AC_DEFAULT_CATEGORY_DECONSTRUCT_DESC= "Gears that I want to deconstruct",
+    SI_AC_DEFAULT_CATEGORY_DECONSTRUCT_DESC= "Gear that I want to deconstruct",
     SI_AC_DEFAULT_CATEGORY_EQUIPPING= "Equipping",
-    SI_AC_DEFAULT_CATEGORY_EQUIPPING_DESC= "Currently equipping gears (Gamepad Only)",
+    SI_AC_DEFAULT_CATEGORY_EQUIPPING_DESC= "Currently equipping gear (Gamepad Only)",
     SI_AC_DEFAULT_CATEGORY_LOW_LEVEL= "Low Level",
-    SI_AC_DEFAULT_CATEGORY_LOW_LEVEL_DESC= "Gears below cp 160",
+    SI_AC_DEFAULT_CATEGORY_LOW_LEVEL_DESC= "Gear below cp 160",
     SI_AC_DEFAULT_CATEGORY_NECKLACE= "Necklace",
     SI_AC_DEFAULT_CATEGORY_NECKLACE_DESC= "",
     SI_AC_DEFAULT_CATEGORY_RESEARCHABLE= "Researchable",
-    SI_AC_DEFAULT_CATEGORY_RESEARCHABLE_DESC= "Gears that keep for research purpose, only keep the low quality, low level one.",
+    SI_AC_DEFAULT_CATEGORY_RESEARCHABLE_DESC= "Gear that keep for research purpose, only keep the low quality, low level one.",
     SI_AC_DEFAULT_CATEGORY_RING= "Ring",
     SI_AC_DEFAULT_CATEGORY_RING_DESC= "",
     SI_AC_DEFAULT_CATEGORY_SET= "Set",
-    SI_AC_DEFAULT_CATEGORY_SET_DESC= "Auto categorize set gears",
+    SI_AC_DEFAULT_CATEGORY_SET_DESC= "Auto categorize set gear",
     SI_AC_DEFAULT_CATEGORY_WEAPON= "Weapon",
     SI_AC_DEFAULT_CATEGORY_WEAPON_DESC= "",
     SI_AC_DEFAULT_CATEGORY_CONSUMABLES= "Consumables",
@@ -197,7 +198,7 @@ AutoCategory_localization_strings["en"] = {
     SI_AC_DEFAULT_CATEGORY_CONTAINER= "Container",
     SI_AC_DEFAULT_CATEGORY_CONTAINER_DESC= "Unopened containers",
     SI_AC_DEFAULT_CATEGORY_FURNISHING= "Furnishing",
-    SI_AC_DEFAULT_CATEGORY_FURNISHING_DESC= "Furniture to place in houses",
+    SI_AC_DEFAULT_CATEGORY_FURNISHING_DESC= "Furniture intended for placement in houses.",
     SI_AC_DEFAULT_CATEGORY_BYCATEGORY = "ByCategory",
     SI_AC_DEFAULT_CATEGORY_BYCATEGORY_DESC= "This furniture category name is always hidden.",
     SI_AC_DEFAULT_CATEGORY_MASTER_WRITS="Master Writs (All)",
@@ -211,7 +212,7 @@ AutoCategory_localization_strings["en"] = {
     SI_AC_DEFAULT_CATEGORY_QUICKSLOTS= "Quickslots",
     SI_AC_DEFAULT_CATEGORY_QUICKSLOTS_DESC= "Equipped in quickslots",
     SI_AC_DEFAULT_CATEGORY_RECIPES_AND_MOTIFS= "Recipes & Motifs",
-    SI_AC_DEFAULT_CATEGORY_RECIPES_AND_MOTIFS_DESC= "All recipes, motifs and recipe fragments.",
+    SI_AC_DEFAULT_CATEGORY_RECIPES_AND_MOTIFS_DESC= "All recipes, motifs, and recipe fragments.",
     SI_AC_DEFAULT_CATEGORY_SELLING= "Selling",
     SI_AC_DEFAULT_CATEGORY_SELLING_DESC= "",
     SI_AC_DEFAULT_CATEGORY_STOLEN= "Stolen",

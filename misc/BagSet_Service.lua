@@ -10,6 +10,8 @@ local SF = LibSFUtils
 if not AC then
     error("BagSet_Service: AutoCategory not found in global namespace")
 end
+local AC_UI = AutoCategory.AC_UI
+
 
 -- Cache commonly used functions for performance
 local logDebug = AC.logDebug

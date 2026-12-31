@@ -22,7 +22,7 @@ end
                         ALWAYS returns false. 
 --]]
 function AutoCategory.AddRuleFunc(name, func)
-    if type(name) ~= "string" or name == "" then
+    if type(name) ~= "string" or name:match("^%s*$") then
         return false
     end
 
@@ -30,6 +30,9 @@ function AutoCategory.AddRuleFunc(name, func)
         return false
     end
 
+    if AutoCategory.Environment[name] ~= nil then
+        AutoCategory.logger:Warn("[AutoCategory] AddRuleFunc: replacing existing operation ", name)
+    end
     AutoCategory.Environment[name] = func or AutoCategory.dummyRuleFunc
     return true
 end
@@ -69,13 +72,19 @@ function AutoCategory.RegisterPlugin(name, initfunc, predefined)
     if type(predefined) == "table" then
         -- mark rule as a predefined rule
         for k=#predefined, 1,-1 do
-            predefined[k].pred=1
+            if type(predefined[k]) == "table" then
+                predefined[k].pred = 1
+            end
         end
     end
     local entry = {
         init = initfunc,
         predef = predefined,
     }
+    if AutoCategory.Plugins[name] ~= nil then
+        AutoCategory.logger:Warn("[AutoCategory] RegisterPlugin: Discarding duplicate definition of ", name, "plugin.")
+        return false
+    end
     AutoCategory.Plugins[name] = entry
     return true
 end

@@ -1,7 +1,7 @@
 -- aliases
 local LAM = LibAddonMenu2
 local SF = LibSFUtils
-
+local AC_UI = AutoCategory.AC_UI
 
 local auBagSet = AC_UI.BagSet
 local auCatSet = AC_UI.CatSet

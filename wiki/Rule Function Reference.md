@@ -77,7 +77,6 @@ scrbing
 scribing_ink
 siege
 soul_gem
-spellcrafting_tablet
 spice
 style_material
 tabard
@@ -1065,9 +1064,9 @@ Match item if the item is ...
 _Available Add-on Version:	1.09_
 
 
-## (Item Saver) IsMarkedIS
+## (Item Saver) IS_IsMarked
 ```
-ismarkedis("arg1", ...)
+is_ismarked("arg1", ...)
 ```
 Match item if the item is marked as being a part of arg1, OR arg2, OR ...
 

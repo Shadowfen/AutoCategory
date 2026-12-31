@@ -27,6 +27,7 @@ require "classes.RuleApi"
 require "AutoCategory"
 local AC = AutoCategory
 local CVT = AutoCategory.CVT
+local AC_UI = AutoCategory.AC_UI
 
 local ZO_PlayerInventory
 local saved, cache

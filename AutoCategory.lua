@@ -3,6 +3,8 @@
 local L = GetString
 local SF = LibSFUtils
 local AutoCat = AutoCategory
+local AC_UI = AutoCategory.AC_UI
+
 
 local CVT = AutoCategory.CVT
 
@@ -559,11 +561,13 @@ end
 
 -- when we add a new rule to RulesW.ruleList, also add it to the various lookups and dropdowns
 -- returns nil on success or error message
-function AutoCat.cache.AddRule(rule)
+function AutoCat.cache.AddRule(rule, overwriteFlag)
     if not rule or not rule.name then
         return "AddRule: Rule or name of rule was nil"
     end -- can't use a nil rule
-	AutoCat.attachRuleMixin(rule)
+
+	AutoCat.RulesW:AddRule(rule, overwriteFlag)
+	--[[AutoCat.attachRuleMixin(rule)
 
     if not rule.tag or rule.tag == "" then
         rule.tag = AC_EMPTY_TAG_NAME
@@ -589,6 +593,7 @@ function AutoCat.cache.AddRule(rule)
     end
 
 	rule:compile()
+	--]]
 end
 
 -- Set up the context menu item for AutoCategory
@@ -629,6 +634,8 @@ end
 	The tblname is used only for AutoCat_Logger()/logDebug() messages - i.e. debugging.
 
 	The ispredef flag signals that ALL of the rules in the source table are predefines if true.
+
+	addTableRules() is strictly an initialization-only function and nothing accesses tag lookups before the final cache rebuild.
 --]]
 local function addTableRules(tbl, tblname, ispredef)
 	local rulesW = AutoCat.RulesW
@@ -758,7 +765,9 @@ local function assertBagRuleMixins()
         local bag = AutoCategory.saved.bags[bagId]
         if bag and bag.rules then
             for _, br in ipairs(bag.rules) do
-                assert(br.formatShow, "BagRule missing mixin! bagId="..bagId.." name="..br.name)
+				if not br.formatShow then
+					setmetatable(br,{__index = AutoCategory.BagRuleApiMixin})
+				end
             end
         end
     end
@@ -781,7 +790,7 @@ local function loadSavedVars()
     local defaultMissing = SF.defaultMissing
 
     -- load our saved variables (no longer loads pre-defined rules)
-	--[[
+	--[[ -- experimental LibSavedVars version
 		AutoCat.acctSaved = LibSavedVars:NewAccountWide("AutoCategorySavedVars", 1.1,
 				GetWorldName(), AutoCat.defaultAcctSettings, "Default")
 	 		:EnableDefaultsTrimming()
@@ -793,6 +802,7 @@ local function loadSavedVars()
     -- load our saved variables (no longer loads pre-defined rules)
     AutoCat.acctSaved, AutoCat.charSaved = SF.getAllSavedVars("AutoCategorySavedVars",
 		1.1, AutoCat.defaultAcctSettings, AutoCat.defaultCharSettings)
+
 	if isEmpty(AutoCat.acctSaved.bags) then 
 		defaultMissing(AutoCat.acctSaved.bags, AutoCat.defaultAcctBagSettings.bags)
 	end
@@ -807,7 +817,7 @@ local function loadSavedVars()
 	end
 
 	-- There are no char-level variables for AutoCatRules!
-	--[[
+	--[[ -- experimental LibSavedVars version
 	AutoCat.acctRules = LibSavedVars:NewAccountWide("AutoCatRules", 1.1,
 				GetWorldName(), AutoCat.default_rules, "Default")
 	 		:EnableDefaultsTrimming()
@@ -815,6 +825,23 @@ local function loadSavedVars()
 
 	-- There are no char-level variables for AutoCatRules!
     AutoCat.acctRules  = SF.getAcctSavedVars("AutoCatRules", 1.1, AutoCat.default_rules)
+end
+
+local function setCurrentSavedVars()
+    local acctSaved = AutoCat.acctSaved
+    local charSaved = AutoCat.charSaved
+
+    saved.general = acctSaved.general
+    saved.appearance = acctSaved.appearance
+
+    if not charSaved.accountWide then
+        saved.bags = charSaved.bags
+        saved.collapses = charSaved.collapses
+
+    else
+        saved.bags = acctSaved.bags
+        saved.collapses = acctSaved.collapses
+    end
 end
 
 -- setup that needs to be done when the addon is loaded into the game
@@ -827,6 +854,7 @@ function AutoCat.onLoad(event, addon)
     AutoCat.evtmgr:registerEvt(EVENT_ADD_ON_UNLOADED, function(...) AutoCat:OnAddOnUnloaded(...) end)
 
     loadSavedVars()
+	setCurrentSavedVars()
 
 	AutoCat.ARW = AutoCat.RuleList:New(AutoCat.acctRules.rules)
 
@@ -904,6 +932,8 @@ function AutoCat.onPlayerActivated()
 	end
 
     AutoCat.UpdateCurrentSavedVars()
+	--AutoCat.LoadCollapse()
+
 	AutoCat.initializePlugins()
 	AutoCat.cacheInitialize()
 	AutoCat.AddonMenu_Init()
@@ -1004,17 +1034,17 @@ local function refreshList(inventoryType, even_if_hidden)
     if not obj or not ctl then return false end
 
 	if inventoryType == AC_DECON then
-		if even_if_hidden == false and not ctl:IsHidden() then
+		if even_if_hidden == true or not ctl:IsHidden() then
 			obj:PerformFullRefresh()
 		end
 
 	elseif inventoryType == AC_IMPROV then
-		if even_if_hidden == false and not ctl:IsHidden() then
+		if even_if_hidden == true or not ctl:IsHidden() then
 			obj:PerformFullRefresh()
 		end
 
 	elseif inventoryType == UV_DECON then
-		if even_if_hidden == false and not ctl:IsHidden() then
+		if even_if_hidden == true or not ctl:IsHidden() then
 			obj:PerformFullRefresh()
 		end
 	else
@@ -1075,7 +1105,7 @@ end
 -- called from AutoCategory.xml
 -- collapse/expand a header by clicking on the -/+ icon
 function AC_ItemRowHeader_OnMouseClicked(header)
-    if (AutoCat.acctSaved.general["SHOW_CATEGORY_COLLAPSE_ICON"] == false) then
+    if not AutoCat.acctSaved.general["SHOW_CATEGORY_COLLAPSE_ICON"] then
         return
     end
 

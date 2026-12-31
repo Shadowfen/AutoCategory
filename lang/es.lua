@@ -20,6 +20,8 @@ AutoCategory_localization_strings["es"] = {
     SI_AC_BAGTYPE_TOOLTIP_CRAFTSTATION = "Destrucción / Mejora en la estación de artesanía",
     SI_AC_BAGTYPE_TOOLTIP_HOUSEBANK = "Cofres de almacenamiento para el hogar",
 	SI_AC_BAGTYPE_TOOLTIP_FURNVAULT = "Cámara de mobiliario",
+    SI_AC_BAGTYPE_TOOLTIP_VENGEANCE = "Vengeance",
+
     SI_AC_ALIGNMENT_LEFT = "Izquierda",
     SI_AC_ALIGNMENT_CENTER = "Centro",
     SI_AC_ALIGNMENT_RIGHT = "Derecha",

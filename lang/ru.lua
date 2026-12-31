@@ -21,6 +21,8 @@ AutoCategory_localization_strings["ru"] = {
     SI_AC_BAGTYPE_TOOLTIP_CRAFTSTATION = "Разбор/Улучшение на Ремесленной станции",
     SI_AC_BAGTYPE_TOOLTIP_HOUSEBANK = "Домашнее хранилище",
     SI_AC_BAGTYPE_TOOLTIP_FURNVAULT = "Хранилище мебели",
+    SI_AC_BAGTYPE_TOOLTIP_VENGEANCE = "Vengeance",
+
 
     -- Text Alignment Option strings
     SI_AC_ALIGNMENT_LEFT = "Слева",

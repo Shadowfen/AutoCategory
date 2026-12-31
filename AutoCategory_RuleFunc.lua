@@ -155,7 +155,7 @@ local specializedItemTypeMap = {
 	["siege_trebuchet"] = SPECIALIZED_ITEMTYPE_SIEGE_TREBUCHET,
 	["siege_universal"] = SPECIALIZED_ITEMTYPE_SIEGE_UNIVERSAL,
 	["soul_gem"] = SPECIALIZED_ITEMTYPE_SOUL_GEM,
-	["spellcrafting_tablet"] = SPECIALIZED_ITEMTYPE_SPELLCRAFTING_TABLET,
+	--["spellcrafting_tablet"] = SPECIALIZED_ITEMTYPE_SPELLCRAFTING_TABLET,
 	["spice"] = SPECIALIZED_ITEMTYPE_SPICE,
 	["style_material"] = SPECIALIZED_ITEMTYPE_STYLE_MATERIAL,
 	["tabard"] = SPECIALIZED_ITEMTYPE_TABARD,
@@ -277,9 +277,9 @@ local itemTypeMap = {
 	["woodworking_raw_material"] = ITEMTYPE_WOODWORKING_RAW_MATERIAL,
 }
 itemTypeMap.enchanting_rune = {
-    ITEMTYPE_ENCHANTING_RUNE_ASPECT,
-    ITEMTYPE_ENCHANTING_RUNE_ESSENCE,
-    ITEMTYPE_ENCHANTING_RUNE_POTENCY,
+    [ITEMTYPE_ENCHANTING_RUNE_ASPECT] = true,
+    [ITEMTYPE_ENCHANTING_RUNE_ESSENCE] = true,
+    [ITEMTYPE_ENCHANTING_RUNE_POTENCY] = true,
 }
 itemTypeMap.glyph = { 
     [ITEMTYPE_GLYPH_ARMOR] = true, 
@@ -476,40 +476,6 @@ local armorTypeMap = {
 	["none"] = ARMORTYPE_NONE,
 }
 
-AutoCategory.dictionary = {
-    { 
-        ["or"] = true,
-        ["and"] = true,
-        ["not"] = true,
-    },
-    specializedItemTypeMap,
-    itemTypeMap,
-    filterTypeMap,
-    equipTypeMap,
-    qualityMap,
-    boundTypeMap,
-    traitMap,
-    weaponTypeMap,
-    armorTypeMap,
-    AutoCategory.Environment,
-}
-
-function AutoCategory.getItemStyles()
-	local is = {}
-	local style
-	for k = 1,200,1 do
-		style = GetItemStyleName(k)
-		if style and style ~= "" and style ~= "use me" and style ~= "witches festival 2019" then
-			style = zo_strlower(style)
-			is[#is+1] = style
-		end
-	end
-	--d(is)
-	t_insert(AutoCategory.dictionary, is)
-end
-
-AutoCategory.getItemStyles()
-
 --============Rule Function==============--
 -- compare arg to key, looking up the arg in a map
 -- if necessary (and provided)
@@ -564,7 +530,7 @@ function AutoCategory.RuleFunc.isItemId(...)
 end
 
 function AutoCategory.RuleFunc.SpecializedItemType( ... )
-	--local fn = "sptype"
+	local fn = "sptype"
     local _, sptype = GetItemLinkItemType(AutoCategory.checking.ItemLink)
 	for _, arg in iter_args(... ) do
 		
@@ -618,6 +584,7 @@ function AutoCategory.RuleFunc.ItemType( ... )
 end
 
 function AutoCategory.RuleFunc.EquipType( ... )
+	local fn = "equiptype"
     local equipType = select(6, GetItemInfo(AutoCategory.checking.BagId, AutoCategory.checking.SlotIndex))
 
 	for _, arg in iter_args( ... ) do
@@ -699,7 +666,7 @@ function AutoCategory.RuleFunc.IsCollected( ... )
 	local itemLink = AutoCategory.checking.ItemLink
 	local itemId = GetItemLinkItemId(itemLink)
 	local hasSet = GetItemLinkSetInfo(itemLink)
-	if hasSet == false then return false end
+	if not hasSet then return false end
 	local isCollected = IsItemSetCollectionPieceUnlocked(itemId)
 	return isCollected
 end
@@ -710,7 +677,7 @@ function AutoCategory.RuleFunc.IsNotCollected( ... )
 	local itemLink = AutoCategory.checking.ItemLink
 	local itemId = GetItemLinkItemId(itemLink)
 	local hasSet = GetItemLinkSetInfo(itemLink)
-	if hasSet == false then return false end
+	if not hasSet then return false end
 	if IsItemLinkCrafted(itemLink) == true then return false end
 	local isCollected = IsItemSetCollectionPieceUnlocked(itemId)
 	if isCollected == false then return true end
@@ -936,7 +903,7 @@ end
 -- item is part of one of the specified sets (by set name)
 -- returns true/false
 function AutoCategory.RuleFunc.SetName( ... )
-	--local fn = "set"
+	local fn = "set"
 
     local hasSet, setName = GetItemLinkSetInfo(AutoCategory.checking.ItemLink)
 	if not hasSet then
@@ -1254,10 +1221,11 @@ function AutoCategory.RuleFunc.IsTreasure( ... )
 	if sptype == SPECIALIZED_ITEMTYPE_TREASURE then return true end
 	
 	-- declared as description = treasure
-	local description, itemTag = GetItemLinkItemTagInfo(itemLink, index)
-	if itemTag == TAG_CATEGORY_TREASURE_TYPE then
-		local ldesc = zo_strlower(description)
-		if string.find(ldesc, "treasure", 1 ,true) then
+    for i=1, GetItemLinkNumItemTags(itemLink) do
+		local description, itemTag = GetItemLinkItemTagInfo(itemLink, i)
+		if itemTag == TAG_CATEGORY_TREASURE_TYPE
+			and description
+			and string.find(zo_strlower(description), "treasure", 1, true) then
 			return true
 		end
 	end
@@ -1265,46 +1233,47 @@ function AutoCategory.RuleFunc.IsTreasure( ... )
 	return false
 end
 
+--[[  Moved to Misc_Plugins.lua
 -- Addon Integration - AlphaGear
 -- returns true/false
 function AutoCategory.RuleFunc.AlphaGear( ... ) 
 	if not AG then
 		return false
 	end
-	local fn = "alphagear"
+	--local fn = "alphagear"
 	
 	local uid = Id64ToString(GetItemUniqueId(AutoCategory.checking.BagId, AutoCategory.checking.SlotIndex))
 	if not uid then return false end
 
 	for _, arg in iter_args( ... ) do 
-		local comIndex
 		if arg then
-            local t_arg = type(arg)
-            if t_arg == "number" then
-                comIndex = arg
-                
-            elseif t_arg == "string" then
-                comIndex = tonumber(arg)
-                
-            else
-                error( string.format("error: %s(): argument is error." , fn ) )
-            end
-            
-            local nr = comIndex
-            if AG.setdata[nr].Set.gear > 0 then
-                for slot = 1,14 do
-                    if AG.setdata[AG.setdata[nr].Set.gear].Gear[slot].id == uid then
-                        local setName = AG.setdata[nr].Set.text[1]
-                        AutoCategory.AdditionCategoryName = setName	
-                        return true
-                    end
-                end
+			local nr = tonumber(arg)
+			local setData = nr and AG.setdata and AG.setdata[nr]
+			if not setData then return false end
+			local gearIndex = setData and setData.Set and setData.Set.gear
+			if gearIndex and gearIndex > 0 then
+				local gearData = AG.setdata[gearIndex]
+				-- Continue only after validating gearData and its Gear table.
+				local gear = gearData and gearData.Gear
+				if gear then
+					for slot = 1,14 do
+						local slotData = gear[slot]
+						if slotData and slotData.id == uid then
+							local setName = setData.Set.text and setData.Set.text[1]
+							if setName then
+								AutoCategory.AdditionCategoryName = setName
+								return true
+							end
+						end
+					end
+				end
             end 
 		end
 	end
 	
 	return false 
 end
+--]]
 
 function AutoCategory.RuleFunc.CannotDecon(...)
 	--local fn = "cannotdecon"
@@ -1428,7 +1397,7 @@ end
 -- Addon Integration - SetTracker
 -- returns true/false
 function AutoCategory.RuleFunc.IsTracked( ... )
-  --local fn = "istracked"
+  local fn = "istracked"
   if SetTrack == nil then
     return false
   end
@@ -1444,7 +1413,7 @@ function AutoCategory.RuleFunc.IsTracked( ... )
   end
   
   local iTrackIndex, sTrackName = SetTrack.GetTrackingInfo(AutoCategory.checking.BagId, AutoCategory.checking.SlotIndex)
-  if iTrackIndex >= 0 then
+  if iTrackIndex and iTrackIndex >= 0 then
     if ac > 0 then
       if checkSets[sTrackName] ~= nil then
         -- true only if a specified set name is tracked on this item
@@ -1667,3 +1636,38 @@ AutoCategory.Environment = {
 	-- see new implementatons in AutoCategory/Misc_Plugins.lua
 	--]]
 }
+
+AutoCategory.dictionary = {
+    { 
+        ["or"] = true,
+        ["and"] = true,
+        ["not"] = true,
+    },
+    specializedItemTypeMap,
+    itemTypeMap,
+    filterTypeMap,
+    equipTypeMap,
+    qualityMap,
+    boundTypeMap,
+    traitMap,
+    weaponTypeMap,
+    armorTypeMap,
+    AutoCategory.Environment,
+}
+
+function AutoCategory.getItemStyles()
+	local is = {}
+	local style
+	for k = 1,200,1 do
+		style = GetItemStyleName(k)
+		if style and style ~= "" and style ~= "use me" and style ~= "witches festival 2019" then
+			style = zo_strlower(style)
+			is[#is+1] = style
+		end
+	end
+	--d(is)
+	t_insert(AutoCategory.dictionary, is)
+end
+
+AutoCategory.getItemStyles()
+

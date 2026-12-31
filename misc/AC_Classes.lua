@@ -3,6 +3,8 @@
 local L = GetString
 local SF = LibSFUtils
 
+local AC_EMPTY_TAG_NAME = L(SI_AC_DEFAULT_NAME_EMPTY_TAG) or "<Empty>"
+
 -- -------------------------------------------------------
 -- The CVT class manages the choices, choicesValues, and
 -- choicesTooltips list for a particular dropdown control.

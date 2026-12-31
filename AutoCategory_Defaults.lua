@@ -230,6 +230,7 @@ AutoCategory.predefinedRules =  {
 		["tag"] = L(SI_AC_DEFAULT_TAG_GENERAL_ITEMS),
 		["name"] = L(SI_AC_DEFAULT_CATEGORY_CYRODIIL),
 		["description"] = "",
+		["pred"] = 1,
 	},
 
 }
@@ -385,6 +386,10 @@ AutoCategory.defaultAcctBagSettings = {
 				},
 				{
 					["runpriority"] = 100,
+					["name"] = L(SI_AC_DEFAULT_CATEGORY_JEWELRYCRAFTING),
+				},
+				{
+					["runpriority"] = 100,
 					["name"] = L(SI_AC_DEFAULT_CATEGORY_ENCHANTING),
 				},
 				{
@@ -502,6 +507,10 @@ AutoCategory.defaultAcctBagSettings = {
 				{
 					["runpriority"] = 100,
 					["name"] = L(SI_AC_DEFAULT_CATEGORY_CLOTHING),
+				},
+				{
+					["runpriority"] = 100,
+					["name"] = L(SI_AC_DEFAULT_CATEGORY_JEWELRYCRAFTING),
 				},
 				{
 					["runpriority"] = 100,
@@ -625,6 +634,10 @@ AutoCategory.defaultAcctBagSettings = {
 				},
 				{
 					["runpriority"] = 100,
+					["name"] = L(SI_AC_DEFAULT_CATEGORY_JEWELRYCRAFTING),
+				},
+				{
+					["runpriority"] = 100,
 					["name"] = L(SI_AC_DEFAULT_CATEGORY_ENCHANTING),
 				},
 				{
@@ -654,6 +667,10 @@ AutoCategory.defaultAcctBagSettings = {
 				{
 					["runpriority"] = 100,
 					["name"] = L(SI_AC_DEFAULT_CATEGORY_WOODWORKING),
+				},
+				{
+					["runpriority"] = 100,
+					["name"] = L(SI_AC_DEFAULT_CATEGORY_JEWELRYCRAFTING),
 				},
 				{
 					["runpriority"] = 100,
@@ -777,6 +794,10 @@ AutoCategory.defaultAcctBagSettings = {
 				},
 				{
 					["runpriority"] = 100,
+					["name"] = L(SI_AC_DEFAULT_CATEGORY_JEWELRYCRAFTING),
+				},
+				{
+					["runpriority"] = 100,
 					["name"] = L(SI_AC_DEFAULT_CATEGORY_ENCHANTING),
 				},
 				{
@@ -897,6 +918,10 @@ AutoCategory.defaultAcctBagSettings = {
 				},
 				{
 					["runpriority"] = 100,
+					["name"] = L(SI_AC_DEFAULT_CATEGORY_JEWELRYCRAFTING),
+				},
+				{
+					["runpriority"] = 100,
 					["name"] = L(SI_AC_DEFAULT_CATEGORY_ENCHANTING),
 				},
 				{
@@ -915,8 +940,11 @@ AutoCategory.defaultAcctBagSettings = {
 		},
 		[AC_BAG_TYPE_FURNVAULT] = {
 			rules = {
-				["runpriority"] = 1000,
-				["name"] = L(SI_AC_DEFAULT_CATEGORY_FURNISHING),
+				{
+					["showpriority"] = 1000,
+					["runpriority"] = 1000,
+					["name"] = L(SI_AC_DEFAULT_CATEGORY_FURNISHING),
+				}
 			},
 		},
 		[AC_BAG_TYPE_VENGEANCE] = {
@@ -977,9 +1005,9 @@ AutoCategory.defaultAcctSettings = {
 			[4] = 1,
 		},
 		["HIDDEN_CATEGORY_FONT_COLOR"] =  {
-			[1] = 125,
-			[2] = 125,
-			[3] = 125,
+			[1] = 125 / 255,
+			[2] = 125 / 255,
+			[3] = 125 / 255,
 			[4] = 1,
 		},
 		["CATEGORY_FONT_SIZE"] = 18,

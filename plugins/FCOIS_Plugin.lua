@@ -30,21 +30,61 @@ local localization_strings = {
         SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_9_DESC = "",
         SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_10 = "Dynamisch 10",
         SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_10_DESC = "",
-        SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_1 = "Gear 1",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_11= "Dynamisch 11",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_11_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_12= "Dynamisch 12",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_12_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_13= "Dynamisch 13",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_13_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_14= "Dynamisch 14",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_14_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_15= "Dynamisch 15",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_15_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_16= "Dynamisch 16",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_16_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_17= "Dynamisch 17",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_17_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_18= "Dynamisch 18",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_18_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_19= "Dynamisch 19",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_19_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_20= "Dynamisch 20",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_20_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_21= "Dynamisch 21",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_21_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_22= "Dynamisch 22",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_22_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_23= "Dynamisch 23",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_23_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_24= "Dynamisch 24",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_24_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_25= "Dynamisch 25",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_25_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_26= "Dynamisch 26",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_26_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_27= "Dynamisch 27",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_27_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_28= "Dynamisch 28",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_28_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_29= "Dynamisch 29",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_29_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_30= "Dynamisch 30",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_DYNAMIC_30_DESC= "",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_1 = "Ausrüstung 1",
         SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_1_DESC = "",
-        SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_2 = "Gear 2",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_2 = "Ausrüstung 2",
         SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_2_DESC = "",
-        SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_3 = "Gear 3",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_3 = "Ausrüstung 3",
         SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_3_DESC = "",
-        SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_4 = "Gear 4",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_4 = "Ausrüstung 4",
         SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_4_DESC = "",
-        SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_5 = "Gear 5",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_5 = "Ausrüstung 5",
         SI_AC_DEFAULT_CATEGORY_FCOIS_GEAR_5_DESC = "",
         SI_AC_DEFAULT_CATEGORY_FCOIS_IMPROVEMENT_MARK = "Aufwerten",
         SI_AC_DEFAULT_CATEGORY_FCOIS_IMPROVEMENT_MARK_DESC = "",
         SI_AC_DEFAULT_CATEGORY_FCOIS_INTRICATE_MARK = "Wertvoll",
         SI_AC_DEFAULT_CATEGORY_FCOIS_INTRICATE_MARK_DESC = "",
-        SI_AC_DEFAULT_CATEGORY_FCOIS_LOCK_MARK = "Schloß",
+        SI_AC_DEFAULT_CATEGORY_FCOIS_LOCK_MARK = "Schloss",
         SI_AC_DEFAULT_CATEGORY_FCOIS_LOCK_MARK_DESC = "",
         SI_AC_DEFAULT_CATEGORY_FCOIS_RESEARCH_MARK = "Analyse",
         SI_AC_DEFAULT_CATEGORY_FCOIS_RESEARCH_MARK_DESC = "",
@@ -332,7 +372,7 @@ local L = GetString
 AutoCategory_FCOIS.predefinedRules = {
     {
         ["tag"] = "FCOIS",
-        ["rule"] = "ismarked(\"deconstruction\")",
+        ["rule"] = "fco_ismarked(\"deconstruction\")",
         ["description"] = L(SI_AC_DEFAULT_CATEGORY_FCOIS_DECONSTRUCTION_MARK_DESC),
         ["name"] = L(SI_AC_DEFAULT_CATEGORY_FCOIS_DECONSTRUCTION_MARK),
     },
@@ -611,7 +651,6 @@ function AutoCategory_FCOIS.Initialize()
         AutoCategory_FCOIS.LoadLanguage("en")
 
         -- load supporting rule functions
-        AddRuleFunc("ismarked", FCOIS_RuleFunc.IsMarked)
         AddRuleFunc("fco_ismarked", FCOIS_RuleFunc.IsMarked)
         AddRuleFunc("fco_isprotected", FCOIS_RuleFunc.IsFCOISProtected)
         AddRuleFunc("isfcoisprotected", FCOIS_RuleFunc.IsFCOISProtected)
@@ -624,7 +663,6 @@ function AutoCategory_FCOIS.Initialize()
     AddRuleFunc("fco_ismarked", dummyRuleFunc)
     AddRuleFunc("fco_isprotected", dummyRuleFunc)
     AddRuleFunc("fco_isgear", dummyRuleFunc)
-    AddRuleFunc("ismarked", dummyRuleFunc)
     AddRuleFunc("isfcoisprotected", dummyRuleFunc)
     AddRuleFunc("isfcoisgear", dummyRuleFunc)
     return

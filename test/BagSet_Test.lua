@@ -36,6 +36,7 @@ require "settings.CategorySettings"
 require "AddonMenu"
 
 local AC = AutoCategory
+local AC_UI = AutoCategory.AC_UI
 
 local ZO_PlayerInventory
 local saved, cache

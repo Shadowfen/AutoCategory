@@ -1,4 +1,5 @@
 --local SF = LibSFUtils
+local AC_UI = AutoCategory.AC_UI
 
 --local L = GetString
 

@@ -1,3 +1,5 @@
+local AC_EMPTY_TAG_NAME = GetString(SI_AC_DEFAULT_NAME_EMPTY_TAG) or "<Empty>"
+
 -- -------------------------------------------------------
 -- Rule functions and helpers
 

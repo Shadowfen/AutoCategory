@@ -89,7 +89,7 @@ function AutoCategory_MiscAddons.RuleFunc.GetPriceMM( ... )
 	if MasterMerchant then
 		local itemLink = AutoCategory.checking.ItemLink   --getCurrentItemLink()
 		local mmData = MasterMerchant:itemStats(itemLink, false)
-        if (mmData.avgPrice ~= nil) then
+        if mmData and mmData.avgPrice ~= nil then
             return mmData.avgPrice
         end
 	end
@@ -142,59 +142,54 @@ end
 function AutoCategory_MiscAddons.RuleFunc.GetAmountTTC( ... )
 	--local fn = "ttc_getamount"
 	if TamrielTradeCentre and TamrielTradeCentrePrice then
-		local itemLink =  AutoCategory.checking.ItemLink  --getCurrentItemLink()
+		local itemLink =  AutoCategory.checking.ItemLink
 		local priceInfo = TamrielTradeCentrePrice:GetPriceInfo(itemLink)
 		if priceInfo then
-			return priceInfo.AmountCount
+			return priceInfo.AmountCount or 0
 		end
 	end
 	return 0
 end
 
 -- Implement alphagear() check function for Alpha Gear
-function AutoCategory_MiscAddons.RuleFunc.AlphaGear( ... ) 
-	if not (AG ) then
+function AutoCategory.RuleFunc.AlphaGear( ... ) 
+	if not AG then
 		return false
 	end
-	local fn = "alphagear"
-	local ac = select( '#', ... )
-	if ac == 0 then
-		error( string.format("error: %s(): require arguments." , fn))
-	end
+	--local fn = "alphagear"
 	
 	local uid = Id64ToString(GetItemUniqueId(AutoCategory.checking.BagId, AutoCategory.checking.SlotIndex))
 	if not uid then return false end
 
-	for ax = 1, ac do 
-		local arg = select( ax, ... )
-		local comIndex = -1
-		if not arg then
-			error( string.format("error: %s():  argument is nil." , fn))
-		end
-		if type( arg ) == "number" then
-			comIndex = arg
-			
-		elseif type( arg ) == "string" then
-			comIndex = tonumber(arg)
-			
-		else
-			error( string.format("error: %s(): argument is error." , fn ) )
-		end
-		
-		local nr = comIndex
-		if AG.setdata[nr].Set.gear > 0 then
-			for slot = 1,14 do
-				if AG.setdata[AG.setdata[nr].Set.gear].Gear[slot].id == uid then
-					local setName = AG.setdata[nr].Set.text[1]
-					AutoCategory.AdditionCategoryName = setName
-					return true
+	for _, arg in iter_args( ... ) do 
+		if arg then
+			local nr = tonumber(arg)
+			local setData = nr and AG.setdata and AG.setdata[nr]
+			if not setData then return false end
+			local gearIndex = setData and setData.Set and setData.Set.gear
+			if gearIndex and gearIndex > 0 then
+				local gearData = AG.setdata[gearIndex]
+				-- Continue only after validating gearData and its Gear table.
+				local gear = gearData and gearData.Gear
+				if gear then
+					for slot = 1,14 do
+						local slotData = gear[slot]
+						if slotData and slotData.id == uid then
+							local setName = setData.Set.text and setData.Set.text[1]
+							if setName then
+								AutoCategory.AdditionCategoryName = setName
+								return true
+							end
+						end
+					end
 				end
-			end
-		end 
+            end 
+		end
 	end
 	
 	return false 
 end
+
 
 -- Implement istracked() check function for Set Tracker
 function AutoCategory_MiscAddons.RuleFunc.IsTracked( ... )
@@ -210,10 +205,15 @@ function AutoCategory_MiscAddons.RuleFunc.IsTracked( ... )
     if not arg then
       error( string.format("error: %s():  argument is nil." , fn))
     end
-    checkSets[arg]=true
+	if type(arg) == "string" then
+    	checkSets[arg]=true
+	end
   end
-  
-  local iTrackIndex, sTrackName = SetTrack.GetTrackingInfo(AutoCategory.checking.BagId, AutoCategory.checking.SlotIndex)
+
+  local iTrackIndex, sTrackName =
+    		SetTrack.GetTrackingInfo(AutoCategory.checking.BagId,
+                             AutoCategory.checking.SlotIndex)
+
   if iTrackIndex >= 0 then
     if ac > 0 then
       if checkSets[sTrackName] ~= nil then
@@ -222,6 +222,7 @@ function AutoCategory_MiscAddons.RuleFunc.IsTracked( ... )
       end
       -- item was tracked but not one of the specified sets, so return false
       return false
+
     else
       -- specific set names weren't given so true if tracked at all
       return true
@@ -238,7 +239,7 @@ local function initChars()
 	end
 	AutoCategory_MiscAddons.server = zo_strsplit(" ", GetWorldName())[1]
 	AutoCategory_MiscAddons.charlist = 
-		LCK.GetCharacterList(AutoCategory_MiscAddons.server)
+		LCK.GetCharacterList(AutoCategory_MiscAddons.server) or {}
 end
 
 -- Implement ck_isknown() check function for Set Tracker
@@ -251,7 +252,7 @@ function AutoCategory_MiscAddons.RuleFunc.CK_IsKnown( ... )
 	local itemLink =  AutoCategory.checking.ItemLink  --getCurrentItemLink()
 	--local cat = LCK.GetItemCategory(itemLink)
 	
-	--local server = zo_strsplit(" ", GetWorldName())[1]
+	local server = zo_strsplit(" ", GetWorldName())[1]
 	if AutoCategory_MiscAddons.charlist == nil then
 		initChars()
 	end
@@ -266,15 +267,15 @@ function AutoCategory_MiscAddons.RuleFunc.CK_IsKnown( ... )
 			local name = zo_strformat("<<1>>",v.name)
 			if name == arg then
 				crafter = v.id --characterId
+				break
 			end
 		end
+		if not crafter then
+            return false
+        end
 		knowledge = LCK.GetItemKnowledgeForCharacter(itemLink, server, crafter)
 	end
-	if knowledge  == LCK.KNOWLEDGE_KNOWN then
-		return true
-	end
-  -- not known by character
-  return false  
+	return knowledge == LCK.KNOWLEDGE_KNOWN
 end
 
 -- Implement ck_isknowncat() check function for LibCharacterKnowledge
@@ -287,7 +288,7 @@ function AutoCategory_MiscAddons.RuleFunc.CK_IsKnownCat( ... )
 	-- check if item is in one of CK's defined categories
 	local itemLink =  AutoCategory.checking.ItemLink  --getCurrentItemLink()
 	local cat = LCK.GetItemCategory(itemLink)
-	if cat == LCK.ITEM_CATEGORY_NONE then return false end
+	if not cat or cat == LCK.ITEM_CATEGORY_NONE then return false end
 	
 	-- decide which CK categories to look for
 	local names = { 

@@ -1,5 +1,6 @@
 local AC = AutoCategory
 local SF = LibSFUtils
+local AC_UI = AutoCategory.AC_UI
 
 local L = GetString
 local CVT = AutoCategory.CVT
@@ -37,7 +38,6 @@ AutoCategory.cache.bags_cvt.choicesTooltips = {
 	L(SI_AC_BAGTYPE_TOOLTIP_HOUSEBANK),
 	L(SI_AC_BAGTYPE_TOOLTIP_FURNVAULT),
 	L(SI_AC_BAGTYPE_TOOLTIP_VENGEANCE),
-
 }
 
 
@@ -68,11 +68,11 @@ local AddCat_SelectRule_LAM = AC.BaseDD:New("AC_DROPDOWN_ADDCATEGORY_RULE",nil ,
 AC_UI.AddCat_SelectRule_LAM = AddCat_SelectRule_LAM
 
 -- local to this screen
-local AddCat_EditRule_LAM = AC.BaseUI:New()	-- button
-local AddCat_BagAdd_LAM = AC.BaseUI:New()	-- button
+local AddCat_EditRule_LAM = AC.BaseUI:New()		-- button
+local AddCat_BagAdd_LAM = AC.BaseUI:New()		-- button
 local ImpExp_ExportAll_LAM = AC.BaseUI:New()	-- button
 local ImpExp_ImportBag_LAM = AC.BaseDD:New("AC_DROPDOWN_IMPORTBAG_BAG", nil, CVT.USE_VALUES + CVT.USE_TOOLTIPS)
-local ImpExp_Import_LAM = AC.BaseUI:New()	-- button
+local ImpExp_Import_LAM = AC.BaseUI:New()		-- button
 
 
 AC_UI.BagSet = {}
@@ -582,8 +582,8 @@ end
     @field type         string  "slider"
     @field name         string  Localized slider label text
     @field tooltip      string  Tooltip explaining the priority behavior
-    @field minValue     number  Minimum priority value (typically 0)
-    @field maxValue     number  Maximum priority value (typically 100)
+    @field minValue     number  Minimum priority value (typically 2)
+    @field maxValue     number  Maximum priority value (typically 1000)
     @field step         number  Increment step (typically 1)
     @field default      number  Default priority if not set
     @field getFunc      function  Delegates to getValue()
@@ -672,8 +672,7 @@ end
     order and visibility hierarchy when items are categorized - higher priority
     categories appear earlier/more prominently in the display window.
     
-    Unlike run priority (which uses 0-100 range), show priority uses a wider
-    range of 2-1000, allowing finer granularity in display ordering. When the
+    Show priority uses a range of 2-1000, allowing finer granularity in display ordering. When the
     slider is adjusted, the value is immediately saved to the cache and triggers
     extensive UI refreshes to update display order lists.
     

@@ -2,17 +2,17 @@
 ## APIVersion: 101052 101051
 ## Author: Shadowfen, crafty35a, RockingDice, Friday_the13_rus
 ## Description: Inventory categorization. Type "/ac" for settings
-## Version: 4.7.1
-## AddOnVersion: 161
+## Version: 4.7.3
+## AddOnVersion: 163
 ## IsLibrary: false
 ## SavedVariables: AutoCategorySavedVars AutoCatRules
-## DependsOn: LibAddonMenu-2.0>=43 LibCustomMenu>=730 LibSFUtils>=78 LibMediaProvider>=36 
-## DependsOn: LibDebugLogger>=307
+## DependsOn: LibAddonMenu-2.0>=43 LibCustomMenu>=730 LibSFUtils>=78 LibMediaProvider>=39 
+## DependsOn: LibDebugLogger>=331
 ## OptionalDependsOn: GearChangerByIakoni FCOItemSaver QuickMenu ItemSaver ItemSaverLite ItemMarker UnknownTracker
 ## OptionalDependsOn: MasterMerchant TamrielTradeCentre SetTrack CharacterKnowledge DressingRoom
 
 
-lang/strings.lua
+lang/en.lua
 lang/$(language).lua
 
 ZOS_Overwrites.lua
